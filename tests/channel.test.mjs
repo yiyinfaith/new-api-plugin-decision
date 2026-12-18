@@ -107,7 +107,7 @@ test("manifest: routes, models, config", () => {
     assert.ok(!route.path.startsWith("/v1/tasks"));
   }
   assert.ok(plugin.meta.models.includes("decision-custom"));
-  assert.deepEqual(plugin.meta.usageProfiles.map((profile) => profile.models), [["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions"]]);
+  assert.deepEqual(plugin.meta.usageProfiles.map((profile) => profile.models), [["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"]]);
   assert.equal(plugin.meta.channelConfig.properties.protocol.default, "systemone");
   assert.deepEqual(plugin.meta.requiredCapabilities, ["json-order@1"]);
 });
@@ -125,7 +125,25 @@ test("declared models: valid for the host, nothing from earlier releases dropped
   assert.equal(models[models.length - 1], "decision-custom");
   for (const model of ["d1.1", "liquid/d1-ultra", "convaiinnovations/laya", "pplx-decider-v1.3", "solar-decide", "nimble-latest", "clef", "drex-max"]) assert.ok(models.includes(model), model);
   // The special profile only lists declared gpt-6-luna names.
-  assert.deepEqual(plugin.meta.usageProfiles[0].models, ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions"]);
+  assert.deepEqual(plugin.meta.usageProfiles[0].models, ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"]);
+});
+
+test("declared models: 1.1.1 additions, and text models stay out", () => {
+  const models = plugin.meta.models;
+  for (const model of ["jev-1.16.0", "typesafe-ai/jev-1.16.0", "d1.3-ultra", "guardian-1-decider", "microsoft-decision-1.1", "decision-model", "subq-snap-1.3", "clef-2", "baseten/bison-1", "drex-max-v2", "prism-text", "heygen-decision-1", "levanto-sage-2", "mo-latest", "s1-pro", "eu-jeff-latest", "aplomb-1", "nvidia/nemotron-3.5-decision-8b", "clairic-flash"]) assert.ok(models.includes(model), model);
+  assert.ok(!models.some((model) => model.includes("savant")));
+});
+
+test("HeyGen's own API: its path and key header, and its reply in data", () => {
+  const body = Object.assign({}, S1.body, { model: "heygen-decision-1" });
+  const config = { protocol: "systemone", path: "/v3/models/decisions", authType: "x-api-key" };
+  const answers = { wants_refund: { type: "noul", noul: 0.96 }, request: { type: "choice", choice: "refund", probabilities: { refund: 0.8, replacement: 0.15, other: 0.05 }, confidence: 0.7 }, severity: { type: "score", score: 1.75, probabilities: { 0: 0.05, 1: 0.15, 2: 0.8 }, confidence: 0.7 } };
+  const data = { id: "decision-1", model: "heygen-decision-1", answers, usage: { input_tokens: 90, output_tokens: 0 } };
+  const result = run(S1.path, body, { baseUrl: "https://api.heygen.com", config, upstream: () => ({ status: 200, body: { data } }) });
+  assert.equal(result.request.url, "https://api.heygen.com/v3/models/decisions");
+  assert.equal(result.request.headers["x-api-key"], "sk-upstream-secret");
+  assert.equal(result.reply.answers.wants_refund.noul, 0.96);
+  assert.equal(result.settled.input_tokens, 90);
 });
 
 test("a declared model goes upstream under its own name unless mapped", () => {

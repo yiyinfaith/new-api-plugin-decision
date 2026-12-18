@@ -53,7 +53,7 @@ function utf8Length(text) {
     const code = text.charCodeAt(index);
     if (code < 0x80) bytes += 1;
     else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff) {
+    else if (code >= 0xd800 && code <= 0xdbff && text.charCodeAt(index + 1) >= 0xdc00 && text.charCodeAt(index + 1) <= 0xdfff) {
       bytes += 4;
       index++;
     } else bytes += 3;
@@ -275,6 +275,8 @@ function requireUniqueNames(questions) {
 // sink.assets, with a fresh id per image as TypeSafe recommends.
 function contentToSystemOne(content, sink, where) {
   if (!content || content.length === 0) return null;
+  // The image behind a reference inside JSON would be lost without a word.
+  ensureNoReferences(content, where);
   // A sink returns nothing for an image it sends outside the content (a
   // top-level images array).
   const items = content
@@ -475,6 +477,7 @@ function s1Decode(body, dialect, files) {
     extras: extras,
     passthrough: dialect === "scaledown" ? null : body,
     hasAssets: Object.keys(assets).length > 0,
+    assets: assets,
   };
 }
 
@@ -544,12 +547,11 @@ function s1Sink(newId) {
 }
 
 function s1LevelValue(level) {
+  // Refuses an image in a level, whose source holds only its reference.
+  const description = contentToText(level.description, "A score level");
   if (level.source !== undefined) return level.source;
-  if (level.label !== undefined) {
-    const description = contentToText(level.description, "A score level");
-    return description ? level.label + ": " + description : level.label;
-  }
-  return contentToText(level.description, "A score level");
+  if (level.label !== undefined) return description ? level.label + ": " + description : level.label;
+  return description;
 }
 
 function s1QuestionFromIR(question, sink, fill) {
@@ -1546,7 +1548,7 @@ function oaParse(body, ir) {
   const answers = ir.questions.map(function (question, index) {
     const answer = body.answers[index];
     const where = 'The answer to "' + question.name + '"';
-    if (isObject(answer) && typeof answer.name === "string" && answer.name !== question.name)
+    if (question.named && isObject(answer) && typeof answer.name === "string" && answer.name !== question.name)
       fail(where + " came back under the name " + answer.name, "upstream_invalid", 502);
     return oaParseAnswer(answer, question, where);
   });
@@ -1875,9 +1877,13 @@ function gmParse(body, ir) {
 }
 
 // ---- client renderer --------------------------------------------------------
-// Gemini defines confidence as max(noul, 1 - noul) for noul and the highest
-// probability for choice and score, so a Gemini client gets that statistic
-// computed from the returned probabilities, never another vendor's figure.
+// Only replies of other protocols are rendered here: a Gemini upstream's reply
+// goes back to a Gemini client as written (passthroughReply in protocols.js),
+// so Gemini Decision 2's spread-aware score confidence is kept.
+// For the rest, confidence is max(noul, 1 - noul) for noul and the highest
+// probability for choice and score, as Gemini Decision 1 defines it, computed
+// from the returned probabilities and never another vendor's figure. Google
+// publishes no formula for the spread-aware figure, so it is not imitated.
 
 function gmMax(values) {
   let best = null;
@@ -2090,8 +2096,8 @@ function vcQuestionFromIR(question) {
     }
   } else if (question.type === "score") {
     out.criteria = question.levels.map(function (level) {
-      if (level.source !== undefined) return level.source;
       const description = contentToText(level.description, where + " level");
+      if (level.source !== undefined) return level.source;
       return level.label !== undefined ? (description ? level.label + ": " + description : level.label) : description;
     });
   }
@@ -2367,9 +2373,11 @@ function encodeUpstream(id, ir, model, newId, options) {
   fail("Unknown upstream protocol " + id, "invalid_config", 500);
 }
 
-// Some hosts wrap replies: Cloudflare Workers AI answers {result, success}.
+// Some hosts wrap replies: Cloudflare Workers AI answers {result, success},
+// HeyGen {data: {answers, usage}}.
 function unwrapReply(body) {
   if (isObject(body) && isObject(body.result) && body.answers === undefined && (body.success !== undefined || body.errors !== undefined)) return body.result;
+  if (isObject(body) && isObject(body.data) && body.answers === undefined && isObject(body.data.answers)) return body.data;
   return body;
 }
 
@@ -2641,23 +2649,26 @@ function resolveChannel(ctx) {
 // (or names mapped to them), so common decision model IDs are listed here and
 // can be picked on a channel directly. Any other name still works by mapping
 // it to decision-custom. Every ID below appears in the vendor's official
-// documentation or live model catalog (checked 2026-11-13); none is guessed.
+// documentation or live model catalog (checked 2026-11-13,
+// additions 2026-12-18); none is guessed.
 // Declared IDs are never removed: channels and prices may name them.
 
 
 const MODEL_GROUPS = [
   // https://docs.typesafe.ai/models; bare jev is kept from 1.0.0 for existing channels
-  { vendor: "TypeSafe Jev", models: ["jev-1.14.0", "jev-1.13.0", "jev-latest", "jev-preview", "jev"] },
-  // OpenRouter, Vercel AI Gateway, LiteLLM / Eden AI
-  { vendor: "TypeSafe Jev (gateways)", models: ["typesafe/jev-1.14", "typesafe/jev-1.13", "~typesafe/jev-latest", "typesafe/jev-latest", "typesafe-ai/jev", "typesafe-ai/jev-1.14.0", "typesafe-ai/jev-1.13.0"] },
-  // Databricks System One route, Unity Catalog names
-  { vendor: "Databricks", models: ["system.ai.typesafeai-jev-1-14-0", "system.ai.openjev-qwen35-4b"] },
+  { vendor: "TypeSafe Jev", models: ["jev-1.16.0", "jev-1.14.0", "jev-1.13.0", "jev-latest", "jev-preview", "jev"] },
+  // opencode.ai/docs/zen
+  { vendor: "OpenCode Zen", models: ["jev-1.14", "jev-1.13", "jev-1.13-free", "gpt-6-luna-decision"] },
+  // OpenRouter, Vercel AI Gateway, LiteLLM / Eden AI / Requesty / LangSmith
+  { vendor: "TypeSafe Jev (gateways)", models: ["typesafe/jev-1.14", "typesafe/jev-1.13", "~typesafe/jev-latest", "typesafe/jev-latest", "typesafe-ai/jev", "typesafe-ai/jev-1.14.0", "typesafe-ai/jev-1.13.0", "typesafe/jev-1.16", "typesafe-ai/jev-1.16.0", "typesafe/jev-1.16.0", "typesafe/jev-1.14.0", "typesafe/jev-1.13.0", "typesafe/jev-preview"] },
+  // Databricks System One route, Unity Catalog names and serving endpoint names
+  { vendor: "Databricks", models: ["system.ai.typesafeai-jev-1-16-0", "system.ai.typesafeai-jev-1-14-0", "system.ai.openjev-qwen35-4b", "databricks-typesafeai-jev-1-16-0", "databricks-typesafeai-jev-1-14-0", "databricks-openjev-qwen35-4b"] },
   // OpenAI Decisions (gpt-6-luna); LLM Gateway, OpenRouter, Vercel, LiteLLM
   { vendor: "OpenAI", models: ["gpt-6-luna", "gpt-6-luna-decisions", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions"] },
-  // Gemini Decisions
-  { vendor: "Google Gemini", models: ["gemini-decision-1", "google/gemini-decision-1"] },
-  // docs.liquid.ai (d1.1, d1-ultra); OpenRouter and Vercel
-  { vendor: "Liquid AI", models: ["d1.1", "d1-ultra", "liquid/d1", "liquid/d1.1", "liquid/d1-ultra", "~liquid/d1-latest", "~liquid/d1-ultra-latest"] },
+  // Gemini Decisions; OpenRouter and Vercel (gemini-decision-2 checked 2026-12-18)
+  { vendor: "Google Gemini", models: ["gemini-decision-1", "gemini-decision-2", "google/gemini-decision-1", "google/gemini-decision-2", "~google/gemini-decision-latest"] },
+  // docs.liquid.ai (d1.1 and d1-ultra are deprecated there); OpenRouter and Vercel
+  { vendor: "Liquid AI", models: ["d1.3", "d1.3-ultra", "d1.2", "d1.2-ultra", "d1.1", "d1-ultra", "liquid/d1.3", "liquid/d1.3-ultra", "liquid/d1.2", "liquid/d1.2-ultra", "liquid/d1", "liquid/d1.1", "liquid/d1-ultra", "~liquid/d1-latest", "~liquid/d1-ultra-latest"] },
   // Convai Innovations, on Vercel AI Gateway
   { vendor: "Laya", models: ["convaiinnovations/laya"] },
   // docs.perplexity.ai (incl. accepted legacy IDs); OpenRouter and Vercel
@@ -2682,20 +2693,31 @@ const MODEL_GROUPS = [
       "perplexity/pplx-decider-flash-v1.3:free",
       "~perplexity/pplx-decider-latest",
       "~perplexity/pplx-decider-flash-latest",
+      "~perplexity/pplx-decider-latest:free",
+      "~perplexity/pplx-decider-flash-latest:free",
+      "perplexity/pplx-decider-v1.1-27b",
+      "perplexity/pplx-decider-v1-27b",
+      "guardian-1-decider",
+      "guardian-decider-latest",
+      "perplexity/guardian-1-decider",
+      "perplexity/guardian-decider-latest",
+      "~perplexity/guardian-decider-latest",
     ],
   },
   // Azure / Microsoft Foundry (requests name the deployment); OpenRouter and Vercel
-  { vendor: "Microsoft", models: ["microsoft-decision-1", "microsoft/microsoft-decision-1"] },
+  { vendor: "Microsoft", models: ["microsoft-decision-1.1", "microsoft-decision-1", "microsoft/microsoft-decision-1.1", "microsoft/microsoft-decision-1", "microsoft/decision-1.1"] },
+  // help.aliyun.com/zh/model-studio/decision-model-api
+  { vendor: "Alibaba Cloud Model Studio", models: ["decision-model"] },
   { vendor: "Upstage", models: ["solar-decide", "upstage/solar-decide", "upstage/solar-decide-flash"] },
   { vendor: "Bespoke Labs Nimble", models: ["nimble-latest", "nimble-v4.1-max", "nimble-v4-max", "nimble-v4", "nimble-v3"] },
-  // api.subq.ai/v1/models
-  { vendor: "SubQ", models: ["subq-snap-1.2", "subq-snap-1.1", "subq-snap-latest", "subq-snap-preview"] },
-  { vendor: "Inception", models: ["mercury-decide"] },
+  // api.subq.ai/v1/models (Savant is its text model); Vercel
+  { vendor: "SubQ", models: ["subq-snap-1.3", "subquadratic/subq-snap-1.3", "subq-snap-1.2", "subq-snap-1.1", "subq-snap-latest", "subq-snap-preview"] },
+  { vendor: "Inception", models: ["mercury-decide", "inception/mercury-decide:free"] },
   { vendor: "Telnyx", models: ["telnyx/decision-flash", "telnyx/decision-pro"] },
   // Workers AI request model values; OpenRouter
-  { vendor: "Cloudflare Clef", models: ["clef", "clef-flash", "clef-omni", "cloudflare/clef", "cloudflare/clef-flash", "cloudflare/clef-omni"] },
+  { vendor: "Cloudflare Clef", models: ["clef-2", "clef", "clef-flash", "clef-omni", "cloudflare/clef-2", "cloudflare/clef", "cloudflare/clef-flash", "cloudflare/clef-omni"] },
   // Ollama System One models
-  { vendor: "Ollama", models: ["nimble", "clef:cloud"] },
+  { vendor: "Ollama", models: ["nimble", "clef:cloud", "clef:27b-cloud"] },
   { vendor: "ScaleDown", models: ["classify", "classify-1", "scaledown/classify-1", "scaledown/scaledown-classify-1"] },
   // Baseten Model APIs slugs; OpenRouter and Vercel
   {
@@ -2707,22 +2729,42 @@ const MODEL_GROUPS = [
       "baseten/joey-1",
       "baseten/elephant-1",
       "baseten/mammoth-1",
+      "decision-models/baseten-bison-latest",
+      "decision-models/baseten-groundhog-latest",
+      "baseten/bison-1",
+      "baseten/groundhog-1",
     ],
   },
   { vendor: "Fireworks", models: ["accounts/fireworks/models/rune"] },
-  // console.nace.ai; OpenRouter and Vercel
-  { vendor: "Nace.AI Drex", models: ["drex-latest", "drex-max", "drex-v2.0", "drex-v1.5", "nace-ai/drex-max", "nace-ai/drex-max-finance", "nace-ai/drex-v2.0", "nace-ai/drex-v1.5", "nace-ai/drex-max-v1.1"] },
-  { vendor: "Morph", models: ["reflex", "morph/reflex"] },
+  // console.nace.ai (incl. retired IDs it still answers); OpenRouter and Vercel
+  { vendor: "Nace.AI Drex", models: ["drex-latest", "drex-max-v2", "drex-max-v1.2", "drex-max-v1.1", "drex-max-finance", "drex-v1.1", "drex-v1.0", "nace-ai/drex-max-v2", "drex-max", "drex-v2.0", "drex-v1.5", "nace-ai/drex-max", "nace-ai/drex-max-finance", "nace-ai/drex-v2.0", "nace-ai/drex-v1.5", "nace-ai/drex-max-v1.1"] },
+  { vendor: "Morph", models: ["reflex", "morph/reflex", "prism-text", "morph/prism"] },
   // gateway.respan.ai (span-02); OpenRouter
   { vendor: "Respan", models: ["span-02", "respan/span-02", "respan/span-01", "respan/span-01-lite", "respan/span-01-lite:free"] },
   // Together API and OpenRouter (matches the Hugging Face repo case-insensitively)
   { vendor: "Together AI", models: ["together/Tev1-4B-experimental", "togethercomputer/tev1-4b-experimental"] },
+  // developers.heygen.com; OpenRouter and Vercel
+  { vendor: "HeyGen", models: ["heygen-decision-1", "heygen-decision-1-turbo", "heygen/heygen-decision-1", "heygen/heygen-decision-1-turbo"] },
+  // docs.levanto.ai; OpenRouter
+  { vendor: "Levanto Sage", models: ["levanto-sage-2", "levanto/sage2"] },
+  // docs.modaic.dev; Vercel
+  { vendor: "Modaic Mo", models: ["mo-latest", "mo-2.1", "modaic/mo"] },
+  // api.decisionmodels.io/v1/models
+  { vendor: "Decision Models", models: ["s1-fast", "s1-fast-2", "s1-pro", "s1-pro-3", "s1-pro-5", "s1-vision", "s1-vision-2", "reax-1.5", "torchcast-ai/torchcast-decision-4b"] },
+  // eu-jev.com/docs
+  { vendor: "eu/jev", models: ["eu-jeff-latest", "eu-jeff-1.0.0", "jeff-latest", "jeff-1.0.0"] },
+  // docs.empiriolabs.ai
+  { vendor: "EmpirioLabs", models: ["aplomb-1"] },
+  // OpenRouter; DeepInfra
+  { vendor: "NVIDIA Nemotron", models: ["nvidia/nemotron-3.5-decision-8b", "nvidia/nemotron-3.5-decision-8b:free", "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"] },
+  // router.requesty.ai/v1/models: models under the host's name
+  { vendor: "Requesty", models: ["azure/decision-1", "sference/clef", "sference/mammoth-1", "melious/clef", "melious/clef-flash"] },
   // OpenRouter
-  { vendor: "OpenRouter-only", models: ["heygen/heygen-decision-1", "heygen/heygen-decision-1-turbo", "jaredpalmer/kev-4b", "parallel/decisions-fast:free"] },
+  { vendor: "OpenRouter-only", models: ["jaredpalmer/kev-4b", "parallel/decisions-fast", "parallel/decisions-fast:free", "langchain/raven-1:free", "antdigital/lingdt-decision-fast-1.0:free"] },
   // Vercel AI Gateway
   { vendor: "Parallel", models: ["parallel/parallel-decisions-fast"] },
   // Extractions: OpenRouter's /api/alpha/extractions model list and Workers AI
-  { vendor: "Extraction models", models: ["cloudflare/clairic", "clairic", "scaledown/extract", "inference-net/schematron-v2-small", "inference-net/schematron-v2-turbo", "inception/mercury-decide", "levanto/sage-2"] },
+  { vendor: "Extraction models", models: ["cloudflare/clairic", "clairic", "clairic-flash", "scaledown/extract", "inference-net/schematron-v2-small", "inference-net/schematron-v2-turbo", "inception/mercury-decide", "levanto/sage-2"] },
 ];
 
 const MODELS = MODEL_GROUPS.reduce((all, group) => all.concat(group.models), []).concat([CUSTOM_SLOT]);
@@ -2786,7 +2828,7 @@ const LUNA_SCHEMA = {
 
 const SPECIAL_BILLING = [
   {
-    models: ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions"],
+    models: ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"],
     schema: LUNA_SCHEMA,
     examples: [
       { label: "1k input", facts: { input_tokens: 1000, cache_read_tokens: 0, cache_write_tokens: 0, long_context: false, upstream_cost: 0.0001 } },
@@ -2865,16 +2907,26 @@ function contentBytes(content, files) {
   return bytes;
 }
 
+function hasReference(content) {
+  return !!content && content.some((segment) => segment.t === "json" && segment.refs);
+}
+
 function estimateInputTokens(ir, files) {
   let total = TEMPLATE_TOKENS + contentBytes(ir.input, files);
   // Extraction field definitions are read as part of the input.
   if (ir.fields) total += utf8Length(JSON.stringify(ir.fields)) + QUESTION_TOKENS * Object.keys(ir.fields).length;
+  let hidden = hasReference(ir.input);
   for (const question of ir.questions) {
     total += QUESTION_TOKENS + utf8Length(question.name);
+    // A vendor's own question type goes upstream with every member it has.
+    if (QUESTION_TYPES.indexOf(question.type) < 0) total += utf8Length(JSON.stringify(question.raw));
+    hidden = hidden || [question.instructions, question.trueText, question.falseText].concat((question.options || []).concat(question.levels || []).map((item) => item.description)).some(hasReference);
     total += contentBytes(question.instructions, files) + contentBytes(question.trueText, files) + contentBytes(question.falseText, files);
     for (const option of question.options || []) total += utf8Length(option.key) + contentBytes(option.description, files);
     for (const level of question.levels || []) total += utf8Length(level.label || "") + contentBytes(level.description, files);
   }
+  // Images referenced from inside JSON are not segments of their own.
+  if (hidden && ir.assets) total += contentBytes(Object.keys(ir.assets).map((key) => ir.assets[key]), files);
   return total;
 }
 
@@ -2903,7 +2955,7 @@ function usageFromTaskData(data) {
 // Response: upstream reply -> upstream parser -> answers/usage IR -> client renderer
 
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 
 const LONG_CONTEXT_HEADER = "TypeSafe-Danger-Zone-Long-Context";
 const IMAGES_HEADER = "TypeSafe-Danger-Zone-Images";

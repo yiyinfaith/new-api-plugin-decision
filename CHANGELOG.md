@@ -1,5 +1,22 @@
 # 更新日志
 
+## 1.1.1（2026-12-18）
+
+支持 Google Gemini Decision 2，并补齐市面上的决策模型。
+
+- **新模型**：声明 `gemini-decision-2` 和 `google/gemini-decision-2`，渠道里可直接勾选。接口、认证和单价与 `gemini-decision-1` 相同；启用前要在「模型价格」里给新名字配任务表达式。
+- **概率和置信度**：是非题概率按完整的 0–1 原样传递。Gemini 客户端接 Gemini 上游时，评分题保留 Decision 2 自己的 `confidence`，不会改成最高概率。这两点原有代码已经满足，本版补上说明和测试。
+- **模型大幅补充**：声明的模型增加到 203 个（原 112 个），另有路由槽位 `decision-custom`。新增 Jev 1.16、Liquid d1.2 / d1.3、Perplexity Guardian、Microsoft Decision 1.1、Clef 2、Baseten Bison / Groundhog、Drex Max v2、SubQ Snap 1.3 等新版本，以及阿里云百炼、HeyGen 官方、Levanto、Modaic、Decision Models、eu/jev、EmpirioLabs、NVIDIA Nemotron、OpenCode Zen、Requesty 的模型 ID。已有 ID 一个不删。
+- **HeyGen 官方接口**：能读懂它包在 `data` 里的回复。
+- `gpt-6-luna-decision`（OpenCode Zen）按 `gpt-6-luna` 系列的用量字段计费。
+- 更新 README 的价格表；`scripts/sync-models.mjs` 适配 OpenRouter 的新接口名，并新增 DeepInfra 和 Decision Models 目录。
+- **修复（代码审计）**：
+  - System One 请求把图片引用写在 JSON 对象或评分等级里时，发往 Databricks、Vercel 或使用非 `assets` 图片写法的上游不再悄悄丢掉图片，改为明确报错。
+  - OpenAI 格式里没起名的问题，上游回复带空名字或自拟名字时不再误报 502。
+  - 预扣估算计入厂商自有题型的全部内容，以及 JSON 里引用的图片。
+- 测试：新增带固定种子的随机化测试，共 178 个。
+- 从 Decision 1 换到 Decision 2 时，Google 建议按题型重新校准阈值。
+
 ## 1.1.0（2026-11-13）
 
 新增抽取任务和更多厂商协议。

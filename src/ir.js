@@ -145,6 +145,8 @@ export function requireUniqueNames(questions) {
 // sink.assets, with a fresh id per image as TypeSafe recommends.
 export function contentToSystemOne(content, sink, where) {
   if (!content || content.length === 0) return null;
+  // The image behind a reference inside JSON would be lost without a word.
+  ensureNoReferences(content, where);
   // A sink returns nothing for an image it sends outside the content (a
   // top-level images array).
   const items = content

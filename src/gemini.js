@@ -259,9 +259,13 @@ export function gmParse(body, ir) {
 }
 
 // ---- client renderer --------------------------------------------------------
-// Gemini defines confidence as max(noul, 1 - noul) for noul and the highest
-// probability for choice and score, so a Gemini client gets that statistic
-// computed from the returned probabilities, never another vendor's figure.
+// Only replies of other protocols are rendered here: a Gemini upstream's reply
+// goes back to a Gemini client as written (passthroughReply in protocols.js),
+// so Gemini Decision 2's spread-aware score confidence is kept.
+// For the rest, confidence is max(noul, 1 - noul) for noul and the highest
+// probability for choice and score, as Gemini Decision 1 defines it, computed
+// from the returned probabilities and never another vendor's figure. Google
+// publishes no formula for the spread-aware figure, so it is not imitated.
 
 function gmMax(values) {
   let best = null;

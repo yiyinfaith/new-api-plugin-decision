@@ -142,8 +142,8 @@ function vcQuestionFromIR(question) {
     }
   } else if (question.type === "score") {
     out.criteria = question.levels.map(function (level) {
-      if (level.source !== undefined) return level.source;
       const description = contentToText(level.description, where + " level");
+      if (level.source !== undefined) return level.source;
       return level.label !== undefined ? (description ? level.label + ": " + description : level.label) : description;
     });
   }

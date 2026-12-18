@@ -14,6 +14,7 @@
 // differently for chat and for decisions: gpt-6-luna. Adding one is a new
 // entry in SPECIAL_BILLING.
 
+import { QUESTION_TYPES } from "./ir.js";
 import { base64Bytes, isObject, utf8Length } from "./util.js";
 
 function tokenField(en, zh) {
@@ -57,7 +58,7 @@ const LUNA_SCHEMA = {
 
 export const SPECIAL_BILLING = [
   {
-    models: ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions"],
+    models: ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"],
     schema: LUNA_SCHEMA,
     examples: [
       { label: "1k input", facts: { input_tokens: 1000, cache_read_tokens: 0, cache_write_tokens: 0, long_context: false, upstream_cost: 0.0001 } },
@@ -136,16 +137,26 @@ function contentBytes(content, files) {
   return bytes;
 }
 
+function hasReference(content) {
+  return !!content && content.some((segment) => segment.t === "json" && segment.refs);
+}
+
 export function estimateInputTokens(ir, files) {
   let total = TEMPLATE_TOKENS + contentBytes(ir.input, files);
   // Extraction field definitions are read as part of the input.
   if (ir.fields) total += utf8Length(JSON.stringify(ir.fields)) + QUESTION_TOKENS * Object.keys(ir.fields).length;
+  let hidden = hasReference(ir.input);
   for (const question of ir.questions) {
     total += QUESTION_TOKENS + utf8Length(question.name);
+    // A vendor's own question type goes upstream with every member it has.
+    if (QUESTION_TYPES.indexOf(question.type) < 0) total += utf8Length(JSON.stringify(question.raw));
+    hidden = hidden || [question.instructions, question.trueText, question.falseText].concat((question.options || []).concat(question.levels || []).map((item) => item.description)).some(hasReference);
     total += contentBytes(question.instructions, files) + contentBytes(question.trueText, files) + contentBytes(question.falseText, files);
     for (const option of question.options || []) total += utf8Length(option.key) + contentBytes(option.description, files);
     for (const level of question.levels || []) total += utf8Length(level.label || "") + contentBytes(level.description, files);
   }
+  // Images referenced from inside JSON are not segments of their own.
+  if (hidden && ir.assets) total += contentBytes(Object.keys(ir.assets).map((key) => ir.assets[key]), files);
   return total;
 }
 

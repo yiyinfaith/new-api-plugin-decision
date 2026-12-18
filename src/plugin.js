@@ -9,7 +9,7 @@ import { toDecisionError } from "./ir.js";
 import { CLIENTS, CLIENT_ROUTES, UPSTREAMS, clientProtocol, encodeUpstream, parseUpstream, passthroughReply } from "./protocols.js";
 import { fail, hasOwn, hasProtoKey, headerValue, isObject, own } from "./util.js";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 
 const LONG_CONTEXT_HEADER = "TypeSafe-Danger-Zone-Long-Context";
 const IMAGES_HEADER = "TypeSafe-Danger-Zone-Images";

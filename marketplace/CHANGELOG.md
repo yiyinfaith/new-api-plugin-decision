@@ -1,34 +1,28 @@
 ---
 changelogVersion: 1
 plugin: "decision"
-version: "1.1.0"
+version: "1.1.1"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
 # Changelog
 
-## [1.1.0]
+## [1.1.1]
 
 ### Added
 
-- A plugin logo, `icon.svg`.
-- Extract typed values from text or images. Clients call `POST /api/alpha/extractions` in the format of OpenRouter's Extractions API, and channels send it to OpenRouter (protocol `extractions`) or to Cloudflare Workers AI Clairic (protocol `clairic`). Extraction models such as `cloudflare/clairic`, `scaledown/extract` and the Schematron models are declared.
-- Send decisions to Parallel's own API (protocol `parallel`, no model field, `x-api-key`) and to Cloudflare Workers AI `openai/decisions` (protocol `cloudflare_openai`).
-- Send images to System One-compatible vendors in their own format with the channel's `imageMode`: Ollama base64 strings, SubQ `{mediaType, base64}`, Cloudflare Clef `{content_type, base64}`, or `image_url` parts in the state for Perplexity, Requesty and Inception.
-- Ask vendor question types, such as Perplexity `locate`, Inception `extract` and Respan `number`, on every System One route. They reach System One-family upstreams as written.
+- Google Gemini Decision 2: `gemini-decision-2` and `google/gemini-decision-2` are declared and can be picked on a channel. Yes/no probabilities cover the full 0 to 1 range, and a Gemini client on a Gemini upstream receives the model's own score `confidence`.
+- Many more decision models: Jev 1.16, Liquid d1.2 and d1.3, Perplexity Guardian, Microsoft Decision 1.1, Clef 2, Baseten Bison and Groundhog, Drex Max v2 and SubQ Snap 1.3, and the models of Alibaba Cloud Model Studio, HeyGen, Levanto, Modaic, Decision Models, eu/jev, EmpirioLabs, NVIDIA Nemotron, OpenCode Zen and Requesty. No earlier ID is removed.
+- Replies of HeyGen's own API, which wraps them in `data`, are read.
 
 ### Fixed
 
-- With an image mode other than `assets`, uploaded images are no longer forwarded as multipart parts.
-- Question, asset and option names that match a built-in object member, such as `constructor`, work like any other name, and such values for a question type, image format or field type are refused.
-- A `__proto__` member anywhere in a request is refused with 400 instead of dropping that question or answer.
-- A Base URL that is only a host named like the path's first segment, such as `http://api`, keeps its host.
-- An `authType` outside its list is reported as a configuration error instead of sending no key.
-- Channels to another New API ignore `imageMode` and send images as `assets`.
-- With `state-image-url`, a single image is still sent as a list of parts.
+- A System One image referenced inside a JSON object or a score level is refused, instead of dropped, when the upstream is Databricks, Vercel or a channel with an image mode other than `assets`.
+- An unnamed OpenAI question accepts an upstream answer that carries a name.
+- The reservation counts vendor question types in full and images referenced inside JSON.
 
 ### Migration
 
-- Price extraction models with a model-level task expression, as for decisions.
-- To send images to SubQ, Ollama, Cloudflare Clef, Perplexity, Requesty or Inception, set the channel's `imageMode`.
+- Price `gemini-decision-2` with a model-level task expression before enabling it; the Gemini Decision 1 expression fits, as the price is the same.
+- When moving from Gemini Decision 1, recalibrate thresholds on probabilities and score confidence.

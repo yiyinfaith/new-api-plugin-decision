@@ -180,6 +180,7 @@ export function s1Decode(body, dialect, files) {
     extras: extras,
     passthrough: dialect === "scaledown" ? null : body,
     hasAssets: Object.keys(assets).length > 0,
+    assets: assets,
   };
 }
 
@@ -249,12 +250,11 @@ function s1Sink(newId) {
 }
 
 export function s1LevelValue(level) {
+  // Refuses an image in a level, whose source holds only its reference.
+  const description = contentToText(level.description, "A score level");
   if (level.source !== undefined) return level.source;
-  if (level.label !== undefined) {
-    const description = contentToText(level.description, "A score level");
-    return description ? level.label + ": " + description : level.label;
-  }
-  return contentToText(level.description, "A score level");
+  if (level.label !== undefined) return description ? level.label + ": " + description : level.label;
+  return description;
 }
 
 function s1QuestionFromIR(question, sink, fill) {

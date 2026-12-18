@@ -311,7 +311,7 @@ export function oaParse(body, ir) {
   const answers = ir.questions.map(function (question, index) {
     const answer = body.answers[index];
     const where = 'The answer to "' + question.name + '"';
-    if (isObject(answer) && typeof answer.name === "string" && answer.name !== question.name)
+    if (question.named && isObject(answer) && typeof answer.name === "string" && answer.name !== question.name)
       fail(where + " came back under the name " + answer.name, "upstream_invalid", 502);
     return oaParseAnswer(answer, question, where);
   });

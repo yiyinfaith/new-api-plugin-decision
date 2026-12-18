@@ -79,3 +79,18 @@ test("a lone state image goes as a list of parts", () => {
   const result = run(OA.path, body, { config: { protocol: "systemone", imageMode: "state-image-url" } });
   assert.deepEqual(result.request.body.state, [{ type: "image_url", image_url: { url: "data:image/png;base64," + PNG } }]);
 });
+
+test("an unnamed OpenAI question accepts whatever name the upstream gives its answer", () => {
+  const body = { model: "gpt-6-luna", input: "t", questions: [{ type: "predicate", instructions: "x" }] };
+  for (const name of [null, "", "answer_1"]) {
+    const reply = { model: "m", answers: [{ type: "predicate", name, probability: 0.5 }], usage: { input_tokens: 1, output_tokens: 0 } };
+    assert.equal(run("/v1/decisions", body, { config: { protocol: "openai" }, upstream: () => ({ status: 200, body: reply }) }).reply.answers[0].probability, 0.5);
+  }
+});
+
+test("the reservation covers vendor question types and images referenced inside JSON", () => {
+  const reserve = (patch) => run(S1.path, Object.assign({ model: "jev-latest", state: "t" }, patch), { upstream: () => ({ status: 500, body: {} }) }).reserved.input_tokens;
+  assert.ok(reserve({ questions: { q: { type: "extract", instructions: "x", schema: "y".repeat(5000) } } }) > 5000);
+  const data = "A".repeat(8000);
+  assert.ok(reserve({ state: { photo: "img1" }, assets: { img1: { type: "image", format: "png", data_base64: data } }, questions: { q: { type: "noul", instructions: "x" } } }) > 6000);
+});

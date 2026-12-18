@@ -7,9 +7,11 @@
 //
 // Catalogs (public, no key):
 //   OpenRouter  GET /api/v1/models?output_modalities=decisions, and the models
-//               on /api/alpha/extractions
+//               on /api/alpha/extractions (decisions are listed under /api/v1/decisions)
 //   Vercel AI Gateway  GET https://ai-gateway.vercel.sh/v1/models, type "evaluation"
 //   SubQ        GET https://api.subq.ai/v1/models
+//   DeepInfra   GET https://api.deepinfra.com/models/list, type "decision"
+//   Decision Models  GET https://api.decisionmodels.io/v1/models
 import { appendFileSync } from "node:fs";
 
 globalThis.utils = globalThis.utils || { uuid: () => "" };
@@ -17,7 +19,8 @@ const { meta } = await import(new URL("../plugin.js", import.meta.url));
 
 // Catalog entries that are not decision or extraction models served by this
 // plugin, with the reason.
-const IGNORED = {};
+const SAVANT = "a text generation model";
+const IGNORED = { "subq-savant-1.4": SAVANT, "subq-savant-latest": SAVANT };
 
 async function json(url) {
   const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "decision-model-sync" }, signal: AbortSignal.timeout(60000) });
@@ -30,7 +33,7 @@ const CATALOGS = [
     name: "OpenRouter",
     load: async () => {
       const all = (await json("https://openrouter.ai/api/v1/models?output_modalities=all")).data || [];
-      return all.filter((model) => (model.endpoints || []).some((endpoint) => endpoint === "/api/alpha/decisions" || endpoint === "/api/alpha/extractions")).map((model) => model.id);
+      return all.filter((model) => (model.endpoints || []).some((endpoint) => ["/api/v1/decisions", "/api/alpha/decisions", "/api/alpha/extractions"].includes(endpoint))).map((model) => model.id);
     },
   },
   {
@@ -38,6 +41,8 @@ const CATALOGS = [
     load: async () => ((await json("https://ai-gateway.vercel.sh/v1/models")).data || []).filter((model) => model.type === "evaluation").map((model) => model.id),
   },
   { name: "SubQ", load: async () => ((await json("https://api.subq.ai/v1/models")).data || []).map((model) => model.id) },
+  { name: "DeepInfra", load: async () => (await json("https://api.deepinfra.com/models/list")).filter((model) => model.type === "decision").map((model) => model.model_name) },
+  { name: "Decision Models", load: async () => ((await json("https://api.decisionmodels.io/v1/models")).data || []).map((model) => model.id) },
 ];
 
 const declared = new Set(meta.models.map((model) => model.toLowerCase()));

@@ -184,13 +184,16 @@ def reply_usage(client, reply):
 PRICES = {"jev": 0.042, "gemini": 0.10, "custom": 1.0}
 
 
+GEMINI_MODELS = ("gemini-decision-1", "gemini-decision-2")
+
+
 def upstream_usage(model):
     """The usage the mock reported for its last request (see mock-upstream.mjs)."""
     sent = received()[-1]
     n = max(1, -(-len(json.dumps(sent["body"], separators=(",", ":"), ensure_ascii=False)) // 4))
     if model == "gpt-6-luna":
         return n, n // 4, n // 8
-    if model == "gemini-decision-1":
+    if model in GEMINI_MODELS:
         return n, 2, 0
     return n, 0, 0
 
@@ -198,7 +201,7 @@ def upstream_usage(model):
 def expected_quota(model, total, cached, written):
     if model == "gpt-6-luna":
         usd = ((total - cached - written) * 0.10 + cached * 0.01 + written * 0.125) / 1e6
-    elif model == "gemini-decision-1":
+    elif model in GEMINI_MODELS:
         usd = ((total - cached) * 0.10 + cached * 0.01) / 1e6
     elif model.startswith("jev"):
         usd = (total - cached) * 0.042 / 1e6
@@ -235,7 +238,7 @@ def main():
                         "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "systemone"}})})
     oa = admin.channel({"name": "e2e-openai", "type": 61, "key": "upstream-key-oa", "base_url": MOCK, "status": 1, "priority": 10, "models": "gpt-6-luna",
                         "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "openai"}})})
-    gm = admin.channel({"name": "e2e-gemini", "type": 61, "key": "upstream-key-gm", "base_url": MOCK, "status": 1, "priority": 10, "models": "gemini-decision-1",
+    gm = admin.channel({"name": "e2e-gemini", "type": 61, "key": "upstream-key-gm", "base_url": MOCK, "status": 1, "priority": 10, "models": ",".join(GEMINI_MODELS),
                         "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "gemini"}})})
     dbx = admin.channel({"name": "e2e-databricks", "type": 61, "key": "upstream-key-dbx", "base_url": MOCK, "status": 1, "priority": 10,
                          "models": "databricks-decide,dbx-expr,dbx-tokens,dbx-fail",
@@ -258,7 +261,8 @@ def main():
     admin.option("CompletionRatio", {"gpt-6-luna": 5})
     admin.option("CacheRatio", {"gpt-6-luna": 0.1})
     exprs = {m: jev for m in ["jev-latest", "jev-1.14.0", "jev-preview", "jev", "jev-1.13.0"]}
-    exprs["gemini-decision-1"] = 'tier("base", u("input_tokens") * 0.10 / 1000000 + u("cache_read_tokens") * 0.01 / 1000000)'
+    for gemini in GEMINI_MODELS:
+        exprs[gemini] = 'tier("base", u("input_tokens") * 0.10 / 1000000 + u("cache_read_tokens") * 0.01 / 1000000)'
     exprs["decision-custom"] = 'tier("base", u("input_tokens") * 1 / 1000000)'
     set_task_prices(admin, exprs)
     luna = 'u("long_context") ? tier("long", (u("input_tokens") * 0.20 + u("cache_read_tokens") * 0.02 + u("cache_write_tokens") * 0.25) / 1000000) : tier("base", (u("input_tokens") * 0.10 + u("cache_read_tokens") * 0.01 + u("cache_write_tokens") * 0.125) / 1000000)'
@@ -268,7 +272,7 @@ def main():
 
     # 1. Core 3 x 3 plus the evaluation client, with settlement checked in the log.
     for client in ["systemone", "openai", "gemini", "vercel"]:
-        for model in ["jev-latest", "gpt-6-luna", "gemini-decision-1"]:
+        for model in ["jev-latest", "gpt-6-luna", *GEMINI_MODELS]:
             status, reply = call(token, PATHS[client], body_for(client, model))
             name = f"{client} client -> {model}"
             check(name + " answers", status == 200 and shape_ok(client, reply), (status, reply))

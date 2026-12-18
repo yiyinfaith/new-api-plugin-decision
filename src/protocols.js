@@ -131,9 +131,11 @@ export function encodeUpstream(id, ir, model, newId, options) {
   fail("Unknown upstream protocol " + id, "invalid_config", 500);
 }
 
-// Some hosts wrap replies: Cloudflare Workers AI answers {result, success}.
+// Some hosts wrap replies: Cloudflare Workers AI answers {result, success},
+// HeyGen {data: {answers, usage}}.
 function unwrapReply(body) {
   if (isObject(body) && isObject(body.result) && body.answers === undefined && (body.success !== undefined || body.errors !== undefined)) return body.result;
+  if (isObject(body) && isObject(body.data) && body.answers === undefined && isObject(body.data.answers)) return body.data;
   return body;
 }
 
