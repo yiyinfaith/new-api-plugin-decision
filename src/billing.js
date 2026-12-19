@@ -58,7 +58,8 @@ const LUNA_SCHEMA = {
 
 export const SPECIAL_BILLING = [
   {
-    models: ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"],
+    // Declared names only: the host knows no profile for any other name.
+    models: ["gpt-6-luna"],
     schema: LUNA_SCHEMA,
     examples: [
       { label: "1k input", facts: { input_tokens: 1000, cache_read_tokens: 0, cache_write_tokens: 0, long_context: false, upstream_cost: 0.0001 } },

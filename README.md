@@ -7,11 +7,11 @@ NewAPI 通用决策模型插件，支持多种决策协议双向转换、任意�
 - **N × N 协议互通**：客户端可以用 TypeSafe System One、OpenAI Decisions、Gemini Decisions、Vercel Evaluation、OpenRouter、Databricks ai-decide 任一格式请求，上游可以是其中任一协议，也可以是 Parallel、Cloudflare Workers AI 的原生接口。插件经统一中间表示（Decision IR）转换请求，并把回复转回客户端自己的格式。
 - **上游协议手动指定**：在渠道里选协议、路径和密钥请求头，可按模型分别覆盖；从不根据域名猜协议，未知中转站也能接。
 - **抽取（Extractions）**：支持 OpenRouter 的 Extractions API，从文本或图片里抽取有类型的字段，上游可以是 OpenRouter 或 Cloudflare Clairic，见[抽取](#抽取extractions)。
-- **常见模型开箱即用**：声明了 200 多个经官方文档或模型目录核实的决策模型 ID（Jev、Liquid d1、Laya、OpenAI、Gemini、Perplexity 等），渠道里直接勾选；其它名字重定向到 `decision-custom` 即可，见[模型](#模型)。
+- **常见模型开箱即用**：声明了 91 个决策模型的官方 ID（Jev、Liquid d1、Laya、OpenAI、Gemini、Perplexity 等），渠道里直接勾选；其它名字重定向到 `decision-custom` 即可，见[模型](#模型)。
 - **按真实用量计费**：输入、缓存读取、缓存写入、输出分开上报。普通模型直接用 New API 的模型级任务表达式；只有 `gpt-6-luna` 要另配插件覆盖价，和它的普通聊天计费互不影响。不报用量的 Databricks ai-decide 按次计费。
 - **完整的 System One 能力**：四种问题类型、图片、TypeSafe SDK 的 multipart 上传、长上下文、错误格式、JSON 键顺序。
 
-当前版本：v1.1.1，渠道配置（`channelConfig`）需要 rc.50 及以上。
+当前版本：v1.1.2，渠道配置（`channelConfig`）需要 rc.50 及以上。
 
 **完整的接口字段、转换规则、兼容性矩阵和报错格式见 [API.md](API.md)。**
 
@@ -97,51 +97,55 @@ NewAPI 通用决策模型插件，支持多种决策协议双向转换、任意�
 
 > 新建渠道选中本插件时，New API 会把声明的模型全部填进「模型」。这是 New API 前端的固定行为，插件关不掉：先点「清除全部」，再勾选要用的模型；或者复制一个已配好的 Decision 渠道。
 
-New API 只把插件声明过的模型、或重定向到声明模型的名字交给插件，这是宿主限制，见[已知限制](#已知限制)。所以插件声明了常见决策模型的 ID，在渠道「模型」里直接勾选即可，不用重定向。下表的每个 ID 都在厂商官方文档或模型目录里核实过（2026-11-13，2026-12-18 补充），没有编造；未来的新模型和自建模型用 `decision-custom` 接入。
+New API 只把插件声明过的模型、或重定向到声明模型的名字交给插件，这是宿主限制，见[已知限制](#已知限制)。所以插件声明了常见决策模型的官方 ID，在渠道「模型」里直接勾选即可。下表的每个 ID 都在开发方的接口、文档或权重仓库里核实过（2026-12-19），没有编造；未来的新模型和自建模型用 `decision-custom` 接入。
 
 | 厂商 | 可直接勾选的模型 ID | 上游怎么接 |
 | --- | --- | --- |
-| TypeSafe Jev | `jev-1.16.0`、`jev-1.14.0`、`jev-1.13.0`、`jev-latest`、`jev-preview`、`jev` | `systemone`，Base URL `https://api.typesafe.ai` |
-| Jev（网关写法） | `typesafe/jev-1.14`、`typesafe/jev-1.13`、`~typesafe/jev-latest`（OpenRouter）；`typesafe-ai/jev`、`typesafe-ai/jev-1.14.0`、`typesafe-ai/jev-1.13.0`（Vercel）；`typesafe/jev-latest`（LiteLLM、Eden AI）；`typesafe/jev-1.16`（OpenRouter）；`typesafe-ai/jev-1.16.0`（Vercel）；`typesafe/jev-1.16.0`、`typesafe/jev-1.14.0`、`typesafe/jev-1.13.0`、`typesafe/jev-preview`（LiteLLM、Requesty 等） | 对应网关的协议 |
-| Databricks System One 路由 | `system.ai.typesafeai-jev-1-14-0`、`system.ai.openjev-qwen35-4b`、`system.ai.typesafeai-jev-1-16-0`、`databricks-typesafeai-jev-1-16-0`、`databricks-typesafeai-jev-1-14-0`、`databricks-openjev-qwen35-4b` | `systemone` + 路径 `/ai-gateway/typesafe/v1/systemone` |
-| OpenAI | `gpt-6-luna`、`gpt-6-luna-decisions`、`openai/gpt-6-luna`、`openai/gpt-6-luna-decisions` | `openai`；OpenRouter 用 `openai/gpt-6-luna-decisions` |
-| Google Gemini | `gemini-decision-1`、`gemini-decision-2`、`google/gemini-decision-1`、`google/gemini-decision-2`、`~google/gemini-decision-latest`（OpenRouter） | `gemini` |
-| Liquid AI | `d1.3`、`d1.3-ultra`、`d1.2`、`d1.2-ultra`、`d1.1`、`d1-ultra`；`liquid/d1`、`liquid/d1.1`、`liquid/d1-ultra`、`~liquid/d1-latest`、`~liquid/d1-ultra-latest`、`liquid/d1.3`、`liquid/d1.3-ultra`、`liquid/d1.2`、`liquid/d1.2-ultra` | 官方 `systemone`，Base URL `https://api.liquid.ai/decisions`；带前缀的是 OpenRouter / Vercel 写法 |
-| Laya（Convai Innovations） | `convaiinnovations/laya` | Vercel AI Gateway；自建 `laya-serve` 见下 |
-| Perplexity（发图片时 `imageMode` 选 `state-image-url`） | `pplx-decider-v1.3`、`pplx-decider-flash-v1.3`、`pplx-decider-v1.2`、`pplx-decider-flash-v1.2`、`pplx-decider-latest`、`pplx-decider-flash-latest`、旧名 `pplx-decider-v1.1-27b`、`pplx-decider-v1-27b`；`perplexity/pplx-decider-v1.3`、`perplexity/pplx-decider-flash-v1.3`、`perplexity/pplx-decider-v1.2`、`perplexity/pplx-decider-flash-v1.2`、`perplexity/pplx-decider-latest`、`perplexity/pplx-decider-flash-latest`、`perplexity/pplx-decider-v1.3:free`、`perplexity/pplx-decider-flash-v1.3:free`、`~perplexity/pplx-decider-latest`、`~perplexity/pplx-decider-flash-latest`、`~perplexity/pplx-decider-latest:free`、`~perplexity/pplx-decider-flash-latest:free`、`perplexity/pplx-decider-v1.1-27b`、`perplexity/pplx-decider-v1-27b`；网络安全模型 `guardian-1-decider`、`guardian-decider-latest`、`perplexity/guardian-1-decider`、`perplexity/guardian-decider-latest`、`~perplexity/guardian-decider-latest` | 官方 `systemone` + 路径 `/v1/decisions` |
-| Microsoft | `microsoft-decision-1`、`microsoft/microsoft-decision-1`、`microsoft-decision-1.1`、`microsoft/microsoft-decision-1.1`、`microsoft/decision-1.1`（Vercel） | Foundry 用 `systemone` + 路径 `/providers/microsoft/v1/systemone`，模型重定向到你的部署名 |
-| Upstage | `solar-decide`、`upstage/solar-decide`、`upstage/solar-decide-flash` | `systemone` |
+| TypeSafe Jev | `jev-1.16.0`、`jev-1.14.0`、`jev-1.13.0`、`jev-latest`、`jev-preview` | `systemone`，Base URL `https://api.typesafe.ai` |
+| OpenAI | `gpt-6-luna` | `openai` |
+| Google Gemini | `gemini-decision-1`、`gemini-decision-2` | `gemini` |
+| Liquid AI | `d1.3`、`d1.3-ultra`、`d1.2`、`d1.2-ultra`、`d1.1`、`d1-ultra`、`d1`（后三个官方已弃用，仍可调用） | `systemone`，Base URL `https://api.liquid.ai/decisions` |
+| Laya（Convai Innovations） | `convaiinnovations/laya` | 自建 `laya-serve` 或网关，见下 |
+| Perplexity（发图片时 `imageMode` 选 `state-image-url`） | `pplx-decider-v1.3`、`pplx-decider-flash-v1.3`、`pplx-decider-v1.2`、`pplx-decider-flash-v1.2`、`pplx-decider-latest`、`pplx-decider-flash-latest`、旧名 `pplx-decider-v1.1-27b`、`pplx-decider-v1-27b`；网络安全模型 `guardian-1-decider`、`guardian-decider-latest` | 官方 `systemone` + 路径 `/v1/decisions` |
+| Microsoft | `microsoft-decision-1.1`、`microsoft-decision-1` | Foundry 用 `systemone` + 路径 `/providers/microsoft/v1/systemone`，模型重定向到你的部署名 |
+| Upstage | `solar-decide`、`solar-decide-flash` | `systemone` |
 | Bespoke Labs Nimble | `nimble-latest`、`nimble-v4.1-max`、`nimble-v4-max`、`nimble-v4`、`nimble-v3` | `systemone`，`maxQuestions` 64 |
-| SubQ | `subq-snap-1.2`、`subq-snap-1.1`、`subq-snap-latest`、`subq-snap-preview`、`subq-snap-1.3`、`subquadratic/subq-snap-1.3`（Vercel） | `systemone`，`imageMode` 选 `images-subq` |
-| Inception | `mercury-decide`、`inception/mercury-decide:free`（OpenRouter） | `systemone` + 路径 `/v1/decisions`，`imageMode` 选 `state-image-url` |
+| SubQ | `subq-snap-1.3`、`subq-snap-1.2`、`subq-snap-1.1`、`subq-snap-latest`、`subq-snap-preview` | `systemone`，`imageMode` 选 `images-subq` |
+| Inception | `mercury-decide` | `systemone` + 路径 `/v1/decisions`，`imageMode` 选 `state-image-url` |
 | Telnyx | `telnyx/decision-flash`、`telnyx/decision-pro` | `systemone` + 路径 `/v2/ai/typesafe/v1/systemone`，打开 `fillInstructions` |
-| Cloudflare Clef | `clef`、`clef-flash`、`clef-omni`；`cloudflare/clef`、`cloudflare/clef-flash`、`cloudflare/clef-omni`；`clef-2`、`cloudflare/clef-2` | Workers AI 用 `systemone` + 路径 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/{model}`，`imageMode` 选 `images-cloudflare` |
-| Ollama | `nimble`、`clef:cloud`、`clef:27b-cloud` | `systemone`，`imageMode` 选 `images-base64` |
-| ScaleDown | `classify`、`classify-1`、`scaledown/classify-1`、`scaledown/scaledown-classify-1` | `systemone` + 路径 `/v1/scaledown` |
-| Baseten | `decision-models/baseten-joey-2b-latest`、`decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-mammoth-27b-latest`；`baseten/joey-1`、`baseten/elephant-1`、`baseten/mammoth-1`；`decision-models/baseten-bison-latest`、`decision-models/baseten-groundhog-latest`、`baseten/bison-1`、`baseten/groundhog-1` | `systemone`，Base URL `https://inference.baseten.co` |
+| Cloudflare Clef | `clef-2`、`clef`、`clef-flash`、`clef-omni` | Workers AI 用 `systemone` + 路径 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/{model}`，`imageMode` 选 `images-cloudflare` |
+| ScaleDown | `classify`、`classify-1` | `systemone` + 路径 `/v1/scaledown` |
+| Baseten | `decision-models/baseten-joey-2b-latest`、`decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-mammoth-27b-latest`、`decision-models/baseten-bison-latest`、`decision-models/baseten-groundhog-latest` | `systemone`，Base URL `https://inference.baseten.co` |
 | Fireworks | `accounts/fireworks/models/rune` | `systemone` + 路径 `/inference/v1/systemone`，或 `openai` + `/inference/v1/decisions` |
-| Nace.AI Drex | `drex-latest`、`drex-max`、`drex-v2.0`、`drex-v1.5`；`nace-ai/drex-max`、`nace-ai/drex-max-finance`、`nace-ai/drex-v2.0`、`nace-ai/drex-v1.5`、`nace-ai/drex-max-v1.1`；`drex-max-v2`、`drex-max-v1.2`、`drex-max-v1.1`、`drex-max-finance`、`drex-v1.1`、`drex-v1.0`、`nace-ai/drex-max-v2` | `systemone`，Base URL `https://console.nace.ai` |
-| Morph | `reflex`、`morph/reflex`；AI 文本检测 `prism-text`、`morph/prism` | `systemone`，Base URL `https://api.morphllm.com` |
-| Respan | `span-02`、`respan/span-02`、`respan/span-01`、`respan/span-01-lite`、`respan/span-01-lite:free` | `systemone` + 路径 `/api/v1/systemone` |
-| Together AI | `together/Tev1-4B-experimental`、`togethercomputer/tev1-4b-experimental` | 按 Together / OpenRouter 的接口 |
-| OpenCode Zen | `jev-1.14`、`jev-1.13`、`jev-1.13-free`、`gpt-6-luna-decision` | `systemone`，Base URL `https://opencode.ai/inference/systemone` |
+| Nace.AI Drex | `drex-latest`、`drex-max-v2`、`drex-max-v1.2`、`drex-max-v1.1`、`drex-max-finance`、`drex-max`、`drex-v2.0`、`drex-v1.5`、`drex-v1.1`、`drex-v1.0` | `systemone`，Base URL `https://console.nace.ai` |
+| Morph | `reflex`；AI 文本检测 `prism-text` | `systemone`，Base URL `https://api.morphllm.com` |
+| Respan | `span-02` | `systemone` + 路径 `/api/v1/systemone` |
+| Together AI | `together/Tev1-4B-experimental` | 按 Together 的接口 |
 | 阿里云百炼 | `decision-model` | `systemone` + 路径 `/compatible-mode/v1/systemone`，Base URL 如 `https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com` |
-| HeyGen | `heygen-decision-1`、`heygen-decision-1-turbo`；`heygen/heygen-decision-1`、`heygen/heygen-decision-1-turbo`（OpenRouter、Vercel） | 官方 `systemone` + 路径 `/v3/models/decisions`，Base URL `https://api.heygen.com`，`authType` 选 `x-api-key`（只发文本） |
-| Levanto Sage | `levanto-sage-2`；`levanto/sage2`（OpenRouter） | `systemone`，Base URL `https://api.levanto.ai` |
-| Modaic Mo | `mo-latest`、`mo-2.1`；`modaic/mo`（Vercel） | `systemone` + 路径 `/api/v1/systemone`，Base URL `https://modaic.dev` |
-| Decision Models | `s1-fast`、`s1-fast-2`、`s1-pro`、`s1-pro-3`、`s1-pro-5`、`s1-vision`、`s1-vision-2`、`reax-1.5`、`torchcast-ai/torchcast-decision-4b` | `systemone`，Base URL `https://api.decisionmodels.io`；每次 1–3 个问题，用 `maxQuestions` 限制 |
+| HeyGen | `heygen-decision-1`、`heygen-decision-1-turbo` | `systemone` + 路径 `/v3/models/decisions`，Base URL `https://api.heygen.com`，`authType` 选 `x-api-key`（只发文本） |
+| Levanto Sage | `levanto-sage-2` | `systemone`，Base URL `https://api.levanto.ai` |
+| Modaic Mo | `mo-latest`、`mo-2.1` | `systemone` + 路径 `/api/v1/systemone`，Base URL `https://modaic.dev` |
+| Decision Models | `reax-1.5` | `systemone`，Base URL `https://api.decisionmodels.io`，`maxQuestions` 3 |
 | eu/jev | `eu-jeff-latest`、`eu-jeff-1.0.0`、`jeff-latest`、`jeff-1.0.0` | `systemone`，Base URL `https://eu-jev.com` |
 | EmpirioLabs | `aplomb-1` | `systemone` + 路径 `/v1/decisions`，Base URL `https://api.empiriolabs.ai` |
-| NVIDIA Nemotron | `nvidia/nemotron-3.5-decision-8b`、`nvidia/nemotron-3.5-decision-8b:free`（OpenRouter）；`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`（DeepInfra） | `openrouter`；DeepInfra 用 `systemone` + 路径 `/v1/decisions`，Base URL `https://api.deepinfra.com` |
-| Requesty（按托管方命名） | `azure/decision-1`、`sference/clef`、`sference/mammoth-1`、`melious/clef`、`melious/clef-flash` | `systemone` + 路径 `/v1/decisions`，Base URL `https://router.requesty.ai` |
-| 只在 OpenRouter | `jaredpalmer/kev-4b`、`parallel/decisions-fast`、`parallel/decisions-fast:free`、`langchain/raven-1:free`、`antdigital/lingdt-decision-fast-1.0:free` | `openrouter` |
-| Parallel | `parallel/parallel-decisions-fast`（Vercel） | Vercel 的协议；Parallel 官方接口用 `parallel` 协议，模型名随意（不发给上游） |
-| 抽取模型（[Extractions](#抽取extractions)） | `cloudflare/clairic`、`clairic`、`clairic-flash`（`modelPaths` 设为 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/clairic-flash`）、`scaledown/extract`、`inference-net/schematron-v2-small`、`inference-net/schematron-v2-turbo`、`inception/mercury-decide`、`levanto/sage-2`，以及决策模型 `perplexity/pplx-decider-v1.3`、`perplexity/pplx-decider-flash-v1.3` | `extractions`（OpenRouter）；`clairic`（Cloudflare Workers AI） |
+| Celeris | `celeris-1.1-decision` | `systemone`，Base URL `https://inference.celeris.ai/celeris-1-decision` |
+| NVIDIA Nemotron | `nvidia/nemotron-3.5-decision-8b` | `systemone`，Base URL `https://integrate.api.nvidia.com` |
+| Torchcast | `torchcast-ai/torchcast-decision-4b` | 开放权重；也由 Decision Models 托管，每次 1 个问题 |
+| Kev | `jaredpalmer/kev-4b` | 开放权重，自建或网关，`systemone` |
+| LangChain | `raven-1` | LangSmith 网关 |
+| 蚂蚁数科 LingDT | `antdigital-ai/LingDT-Decision-Fast-1.0` | 开放权重，自建或网关 |
+| 抽取模型（[Extractions](#抽取extractions)） | `clairic`、`clairic-flash`（Cloudflare；后者 `modelPaths` 设为 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/clairic-flash`）、`inference-net/schematron-v2-small`、`inference-net/schematron-v2-turbo`（Inference.net） | `clairic`（Cloudflare Workers AI）；`extractions`（OpenRouter） |
 | 其它任意名字 | 路由槽位 `decision-custom` | 见[完整示例](#完整示例接入任意模型名) |
 
-- **按渠道选写法**：同一个模型在不同平台的 ID 不同（Liquid 官方是 `d1.1`，OpenRouter 是 `liquid/d1.1`）。上游默认收到渠道里的这个名字，所以要勾选和渠道上游一致的写法；想对外统一用一个名字时，用模型重定向或 `upstreamModels` 换成上游的写法，见[下文](#示例声明的模型换上游-id)。
-- `~` 开头的是 OpenRouter 的别名，始终指向该系列的最新模型；`:free` 是 OpenRouter 的免费档。
-- 模型名不区分大小写：请求 `togethercomputer/Tev1-4B-experimental` 也能匹配，但上游收到的是声明的写法 `togethercomputer/tev1-4b-experimental`；上游区分大小写时，用 `upstreamModels` 指定原样的 ID。
+- **只声明官方名字**：每个模型只收开发方自己接口或文档里的 ID，网关和托管平台另起的名字（如 OpenRouter 的 `~typesafe/jev-latest`、Vercel 的 `typesafe-ai/jev`）不声明。渠道上游是这类平台时，「模型」仍勾官方名，再用模型重定向换成平台的写法，不影响调用：
+
+  ```json
+  {"jev-latest": "~typesafe/jev-latest", "gemini-decision-2": "google/gemini-decision-2", "gpt-6-luna": "openai/gpt-6-luna-decisions"}
+  ```
+
+  客户端请求 `jev-latest`，上游收到 `~typesafe/jev-latest`，价格按 `jev-latest` 计。用 `upstreamModels` 效果相同，见[下文](#示例声明的模型换上游-id)。
+- 想让客户端直接用平台的写法时，把它填进渠道「模型」并重定向到对应的官方名或 `decision-custom`，见[任意模型名](#完整示例接入任意模型名)。
+- 模型名不区分大小写，但上游收到的是声明的写法；上游区分大小写时，用 `upstreamModels` 指定原样的 ID。
 - 自建的 Laya（`laya-serve`）兼容 System One，用 `systemone` 协议；它的路由名（如 `english`、`multilingual`）比较通用，没有声明，按[任意模型名](#完整示例接入任意模型名)重定向到 `decision-custom`。
 - 价格不随声明自动生效：每个要用的模型都按[计费](#计费)配置价格。
 
@@ -297,11 +301,11 @@ curl https://你的域名/api/2.0/ai-functions/ai-decide -H "Authorization: Bear
 - 图片放在 `assets` 里（PNG、JPEG、WebP、PDF 的 Base64），在 `state` 或字段的 `instructions` 里写它的键来引用；`state` 为空或正好是唯一图片的键时，按"只读文件"处理。发往 Clairic 时图片转成它的 `images` 数组（最多 4 张，不支持 PDF）。
 - 决策请求和抽取请求不会互相转换：抽取请求发到决策协议的渠道（或反过来）会直接报错。
 - 计费和决策相同，用模型级任务表达式；字段是 `input_tokens`、`output_tokens`、`requests`，OpenRouter 回复里的费用是 `upstream_cost`。Clairic 官方价格为每百万输入 0.10 美元，输出免费。
-- ScaleDown `extract`、Inference.net Schematron 的官方接口是 OpenAI Chat Completions + JSON Schema，不是这种格式；经 OpenRouter 的 `extractions` 协议调用它们即可。
+- ScaleDown `extract`、Inference.net Schematron 的官方接口是 OpenAI Chat Completions + JSON Schema，不是这种格式；经 OpenRouter 的 `extractions` 协议调用它们即可。OpenRouter 上的名字带前缀，用模型重定向换写法，如 `{"clairic": "cloudflare/clairic"}`。
 
 ```bash
 curl https://你的域名/api/alpha/extractions -H "Authorization: Bearer $NEW_API_KEY" -H "Content-Type: application/json" -d '{
-  "model": "cloudflare/clairic",
+  "model": "clairic",
   "state": "Invoice INV-7, due 1 Dec 2026. Total 41.50 USD.",
   "reference_date": "2026-11-13",
   "fields": {
@@ -425,36 +429,31 @@ u("requests") * 0.001
 tier("base", u("input_tokens") * P / 1000000 + u("cache_read_tokens") * P / 1000000 + u("cache_write_tokens") * P / 1000000)
 ```
 
-价格取自厂商官网和 OpenRouter 实时模型目录，2026-11-13 核对，2026-12-18 补充新模型并更新有变动的价格；以官网为准，价格会变。下表的模型都不收输出费。
+价格取自厂商官网和 OpenRouter 实时模型目录，2026-12-18 核对；以官网为准，价格会变。同一模型在各平台的价格可能不同，按你实际用的上游填。下表的模型都不收输出费。
 
 | `P` | 模型 |
 | --- | --- |
-| 0.01 | `pplx-decider-flash-v1.3`、`pplx-decider-flash-v1.2`、`pplx-decider-flash-latest`、`perplexity/pplx-decider-flash-v1.3`、`perplexity/pplx-decider-flash-v1.2`、`perplexity/pplx-decider-flash-latest`、`~perplexity/pplx-decider-flash-latest`；`span-02`、`respan/span-02`；`baseten/joey-1`、`decision-models/baseten-joey-2b-latest` |
-| 0.02 | `pplx-decider-v1.3`、`pplx-decider-v1.2`、`pplx-decider-latest`、`perplexity/pplx-decider-v1.3`、`perplexity/pplx-decider-v1.2`、`perplexity/pplx-decider-latest`、`~perplexity/pplx-decider-latest`；`d1.1`、`liquid/d1`、`liquid/d1.1`、`~liquid/d1-latest`、`d1.2`、`d1.3`、`liquid/d1.2`、`liquid/d1.3`；`respan/span-01`；`guardian-1-decider`、`guardian-decider-latest` 及 `perplexity/`、`~perplexity/` 写法；`aplomb-1` |
-| 0.032 | `s1-fast`、`s1-fast-2`、`torchcast-ai/torchcast-decision-4b`（Decision Models 全球价，欧盟区略高） |
-| 0.035 | `baseten/elephant-1`、`decision-models/baseten-elephant-9b-latest`；`baseten/groundhog-1`、`decision-models/baseten-groundhog-latest` |
-| 0.038 | `cloudflare/clef-flash`（OpenRouter） |
-| 0.04 | `nimble-latest`、`nimble-v4.1-max`、`nimble-v4-max`；`scaledown/classify-1`、`classify-1`、`classify`；Nace 官网的 Drex 全部写法（`drex-latest`、`drex-max-v2`、`drex-max-v1.2` 和仍可用的旧名）、`nace-ai/drex-v1.5`；`mo-latest`、`mo-2.1`、`modaic/mo`；`subq-snap-1.3`、`subq-snap-latest`（文本；图片 0.08）；`reax-1.5` |
+| 0.004 | `celeris-1.1-decision`（OpenRouter 价） |
+| 0.01 | `pplx-decider-flash-v1.3`、`pplx-decider-flash-v1.2`、`pplx-decider-flash-latest`；`span-02`；`decision-models/baseten-joey-2b-latest` |
+| 0.02 | `pplx-decider-v1.3`、`pplx-decider-v1.2`、`pplx-decider-latest`；`guardian-1-decider`、`guardian-decider-latest`；`d1`、`d1.1`、`d1.2`、`d1.3`；`aplomb-1` |
+| 0.032 | `torchcast-ai/torchcast-decision-4b`（Decision Models 全球价，欧盟区略高） |
+| 0.035 | `decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-groundhog-latest` |
+| 0.038 | `clef-flash`（OpenRouter 价） |
+| 0.04 | `nimble-latest`、`nimble-v4.1-max`、`nimble-v4-max`；`classify-1`、`classify`；Drex 全部写法（`drex-latest`、`drex-max-v2` 等）；`mo-latest`、`mo-2.1`；`subq-snap-1.3`、`subq-snap-latest`（文本；图片 0.08）；`reax-1.5` |
 | 0.0415 | `eu-jeff-latest`、`eu-jeff-1.0.0`、`jeff-latest`、`jeff-1.0.0`（按欧元计价，折算值） |
-| 0.042 | Jev 全部写法（`jev-1.16.0`（官网到 2026-12-31 为 0.021）、`jev-1.14.0`、`jev-1.13.0`、`jev-latest`、`jev-preview`、`typesafe/…`、`typesafe-ai/…`、`~typesafe/jev-latest`）；`microsoft-decision-1`、`microsoft/microsoft-decision-1`；`d1-ultra`、`liquid/d1-ultra`、`~liquid/d1-ultra-latest`；`jaredpalmer/kev-4b`；`togethercomputer/tev1-4b-experimental`；`decision-model`（阿里云百炼）；`d1.2-ultra`、`d1.3-ultra`、`liquid/d1.2-ultra`、`liquid/d1.3-ultra`；`microsoft-decision-1.1`、`microsoft/microsoft-decision-1.1`、`microsoft/decision-1.1`；`nvidia/nemotron-3.5-decision-8b`、`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`；`morph/prism` |
-| 0.043 | `s1-vision`、`s1-vision-2`（Decision Models 全球价） |
-| 0.05 | `upstage/solar-decide`、`upstage/solar-decide-flash`（OpenRouter；Upstage 官网 `solar-decide` 为 0.10） |
-| 0.06 | `nace-ai/drex-max-v2`（OpenRouter；Vercel 为 0.04）、`nace-ai/drex-max`、`nace-ai/drex-max-finance`、`nace-ai/drex-v2.0` |
-| 0.09 | `heygen/heygen-decision-1-turbo` |
-| 0.097 | `s1-pro`、`s1-pro-3`、`s1-pro-5`（Decision Models 全球价） |
-| 0.10 | `gemini-decision-1`、`gemini-decision-2`、`google/gemini-decision-1`、`google/gemini-decision-2`、`~google/gemini-decision-latest`；`solar-decide`（Upstage 官网）；`baseten/bison-1`、`decision-models/baseten-bison-latest`；`baseten/mammoth-1`、`decision-models/baseten-mammoth-27b-latest` |
-| 0.14 | `heygen/heygen-decision-1` |
-| 0.15 | `cloudflare/clef-omni`（OpenRouter） |
-| 0.192 | `cloudflare/clef`（OpenRouter；Cloudflare Workers AI 官网 `clef` 为 0.24） |
-| 0.24 | `cloudflare/clef-2`（OpenRouter） |
-| 0 | 带 `:free` 的 OpenRouter 免费档、`respan/span-01-lite` |
+| 0.042 | Jev 全部写法（`jev-1.16.0` 官网到 2026-12-31 为 0.021）；`microsoft-decision-1.1`、`microsoft-decision-1`；`d1-ultra`、`d1.2-ultra`、`d1.3-ultra`；`decision-model`（阿里云百炼）；`prism-text`；`raven-1`；`jaredpalmer/kev-4b`、`together/Tev1-4B-experimental`、`nvidia/nemotron-3.5-decision-8b`（OpenRouter 价） |
+| 0.09 | `heygen-decision-1-turbo` |
+| 0.10 | `gemini-decision-1`、`gemini-decision-2`；`solar-decide`、`solar-decide-flash`；`decision-models/baseten-bison-latest`、`decision-models/baseten-mammoth-27b-latest` |
+| 0.14 | `heygen-decision-1` |
+| 0.15 | `clef-omni`（OpenRouter 价） |
+| 0.24 | `clef`；`clef-2`（OpenRouter 价） |
 
 例外：
 - 模型级表达式保存被拒（报 `usage key … is not declared`）时，把模板表达式配在插件覆盖价 `decision::<模型>` 上，原因见[价格从哪里来](#价格从哪里来)。
-- `reflex`、`morph/reflex`：输入 0.042，缓存读取 0.002，表达式里把 `cache_read_tokens` 的单价换成 0.002。
-- `gpt-6-luna` 系列用[插件覆盖价](#gpt-6-luna聊天和-decisions-分开计费)。
-- 按次收费：`parallel/parallel-decisions-fast`、`parallel/decisions-fast:free` 等 Parallel 模型用 `u("requests") * 0.001`；Databricks ai-decide 见[下文](#databricks-ai-decide按次计费)。
-- 没查到公开价格的（SubQ、Inception、Telnyx、Fireworks、Ollama、自建模型）按你的进价自行填写。
+- `reflex`：输入 0.042，缓存读取 0.002，表达式里把 `cache_read_tokens` 的单价换成 0.002。
+- `gpt-6-luna` 用[插件覆盖价](#gpt-6-luna聊天和-decisions-分开计费)。
+- 按次收费：Parallel 用 `u("requests") * 0.001`；Databricks ai-decide 见[下文](#databricks-ai-decide按次计费)。
+- 没查到公开价格的（SubQ、Inception、Telnyx、Fireworks、自建模型）按你的进价自行填写。
 
 ### 按上游实际费用计费
 
@@ -483,7 +482,7 @@ tier("base", (u("upstream_cost") ?? (u("input_tokens") * 0.10 / 1000000 + u("cac
 2. **Decisions 价格配成插件覆盖价**：在同一页面的插件价格里，给 `decision::gpt-6-luna`（插件 Decision 的 `gpt-6-luna`）填下面的表达式。插件请求优先用这个覆盖价，不会用到聊天倍率。
 3. 不要把带 `u()` 的表达式配在模型级：普通聊天请求遇到它会直接报 `model_price_error`。
 
-`gpt-6-luna` 系列（`gpt-6-luna`、`openai/gpt-6-luna`、`openai/gpt-6-luna-decisions`、`gpt-6-luna-decisions`、`gpt-6-luna-decision`）的用量字段和普通模型不同：
+`gpt-6-luna` 的用量字段和普通模型不同：
 
 | 字段 | 含义 |
 | --- | --- |
@@ -496,7 +495,7 @@ u("long_context") == true ? tier("long", u("input_tokens") * 0.20 / 1000000 + u(
 
 **注意：**这里将 `long_context` 显式比较为 `true`，并对每个 Token 费用分别除以 `1000000`；与旧公式的计费结果相同，但更容易被 New API rc.50 的价格展示解析器识别。模型广场能否展示价格表不影响实际结算，请以消费日志为准。
 
-别名重定向到 `gpt-6-luna` 时共用 `decision::gpt-6-luna`；直接勾选的别名（如 `openai/gpt-6-luna`）要单独配 `decision::openai/gpt-6-luna`。
+平台的写法不同时（如 OpenRouter 的 `openai/gpt-6-luna-decisions`），客户端仍用 `gpt-6-luna`，再重定向成平台的名字，计费不变。要让客户端用别名，就把别名重定向到 `gpt-6-luna`（共用 `decision::gpt-6-luna`），上游 ID 用 `upstreamModels` 指定；重定向到 `decision-custom` 的别名按普通模型的字段计费，没有 `long_context`。
 
 计费跟着**实际选中的渠道和模型**走，和客户端用哪个路径、哪种格式无关。例如用 System One 格式请求 `gpt-6-luna`，选中的是 OpenAI Decisions 渠道，就按 `decision::gpt-6-luna` 计费，用量取 OpenAI 回复里的 usage。
 
@@ -553,11 +552,12 @@ ai-decide 不返回 token 用量，插件也不编造 token：只上报 `u("requ
 
 | 现象 | 处理 |
 | --- | --- |
-| `model "xxx" is not served by this plugin` | 模型没声明：先查[模型表](#模型)里有没有别的写法，没有就按[任意模型名](#完整示例接入任意模型名)重定向到 `decision-custom` |
+| `model "xxx" is not served by this plugin` | 模型没声明：先查[模型表](#模型)里的官方写法，没有就按[任意模型名](#完整示例接入任意模型名)重定向到 `decision-custom` |
 | `plugin usage hook failed`（400） | 模型只有倍率或固定价格（或没配价格），见[价格从哪里来](#价格从哪里来)：普通模型配模型级任务表达式，`gpt-6-luna` 配 `decision::gpt-6-luna`；要按次收费就给模型设固定价格，并打开渠道的 `perCallPrice` |
 | `Model xxx has no task price for plugin decision` | 模型级价格是聊天表达式（用了 `p`、`c` 等），给 `decision::xxx` 配插件覆盖价 |
 | `expr run error: invalid operation: <nil> …` | 表达式读了上游没报告的字段，常见于 Databricks ai-decide 用了 token 表达式：改成 `u("requests") * 单价` |
 | `no 'instructions'; add the text the model should answer` | 上游要求每题都有指令：打开渠道的 `fillInstructions`，或在请求里写上指令 |
+| 保存价格时报 `the model has no task plugin usage schema` | 这个名字没声明，New API 还没认出它是渠道别名：先在渠道里填好模型和重定向，等一分钟（别名缓存 60 秒）再保存价格 |
 | `model_price_error` | 按[价格从哪里来](#价格从哪里来)配置；不要把带 `u()` 的表达式配给也走聊天的模型 |
 | 模型广场显示「特殊计费表达式」、无法展开价格表 | 一般是展示解析器不支持当前写法，不等于扣费失败；按[表达式写法说明](#任务表达式写法与模型广场价格展示)调整格式，再用消费日志核对 |
 | `unsupported_modality` / `unsupported_question_type` | 上游协议不支持这种内容或题型，换上游协议或改请求 |

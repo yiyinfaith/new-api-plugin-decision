@@ -117,5 +117,5 @@ test("another New API gets extractions on its own route, Clairic channels includ
   const result = run(PATH, INVOICE, { gateway: true, config: { protocol: "clairic" } });
   assert.equal(result.request.url, "https://upstream.example/decision/api/alpha/extractions");
   assert.deepEqual(result.request.body, INVOICE);
-  assert.ok(plugin.meta.models.includes("cloudflare/clairic"));
+  assert.ok(plugin.meta.models.includes("clairic"));
 });

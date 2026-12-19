@@ -1,28 +1,28 @@
 ---
 changelogVersion: 1
 plugin: "decision"
-version: "1.1.1"
+version: "1.1.2"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
 # Changelog
 
-## [1.1.1]
+## [1.1.2]
 
 ### Added
 
-- Google Gemini Decision 2: `gemini-decision-2` and `google/gemini-decision-2` are declared and can be picked on a channel. Yes/no probabilities cover the full 0 to 1 range, and a Gemini client on a Gemini upstream receives the model's own score `confidence`.
-- Many more decision models: Jev 1.16, Liquid d1.2 and d1.3, Perplexity Guardian, Microsoft Decision 1.1, Clef 2, Baseten Bison and Groundhog, Drex Max v2 and SubQ Snap 1.3, and the models of Alibaba Cloud Model Studio, HeyGen, Levanto, Modaic, Decision Models, eu/jev, EmpirioLabs, NVIDIA Nemotron, OpenCode Zen and Requesty. No earlier ID is removed.
-- Replies of HeyGen's own API, which wraps them in `data`, are read.
+- `celeris-1.1-decision`.
 
-### Fixed
+### Changed
 
-- A System One image referenced inside a JSON object or a score level is refused, instead of dropped, when the upstream is Databricks, Vercel or a channel with an image mode other than `assets`.
-- An unnamed OpenAI question accepts an upstream answer that carries a name.
-- The reservation counts vendor question types in full and images referenced inside JSON.
+- Each model is declared only under the ID its own developer publishes, 91 in all. `d1`, `solar-decide-flash`, `raven-1` and `antdigital-ai/LingDT-Decision-Fast-1.0` replace the gateway names of those models.
+- The `gpt-6-luna` billing fields apply to `gpt-6-luna` and names mapped to or from it.
+
+### Removed
+
+- Names that gateways and hosts give a model: those of OpenRouter (including `~` and `:free`), Vercel, LiteLLM, Requesty, DeepInfra, OpenCode, Ollama and Databricks, the `s1-*` aliases of Decision Models, and the undocumented `jev` and `gpt-6-luna-decisions`.
 
 ### Migration
 
-- Price `gemini-decision-2` with a model-level task expression before enabling it; the Gemini Decision 1 expression fits, as the price is the same.
-- When moving from Gemini Decision 1, recalibrate thresholds on probabilities and score confidence.
+- A channel that lists a removed name refuses its requests. List the official name and map it to the gateway's name, for example `{"jev-latest": "~typesafe/jev-latest"}`, or keep the name and map it to `decision-custom`. Upstream names on the right of a mapping are not affected.

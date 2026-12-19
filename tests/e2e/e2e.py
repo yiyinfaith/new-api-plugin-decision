@@ -233,8 +233,8 @@ def main():
     time.sleep(2)
 
     s1 = admin.channel({"name": "e2e-systemone", "type": 61, "key": "upstream-key-s1", "base_url": MOCK, "status": 1, "priority": 10,
-                        "models": "jev-latest,jev-1.14.0,jev-preview,jev,acme/decide-x,ratio-model",
-                        "model_mapping": json.dumps({"acme/decide-x": "decision-custom", "ratio-model": "decision-custom", "jev-preview": "fail-401", "jev": "missing-usage"}),
+                        "models": "jev-latest,jev-1.14.0,jev-preview,jev-1.16.0,acme/decide-x,ratio-model",
+                        "model_mapping": json.dumps({"acme/decide-x": "decision-custom", "ratio-model": "decision-custom", "jev-preview": "fail-401", "jev-1.16.0": "missing-usage"}),
                         "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "systemone"}})})
     oa = admin.channel({"name": "e2e-openai", "type": 61, "key": "upstream-key-oa", "base_url": MOCK, "status": 1, "priority": 10, "models": "gpt-6-luna",
                         "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "openai"}})})
@@ -250,6 +250,16 @@ def main():
                    "model_mapping": json.dumps({"acme/fixed": "decision-custom"}), "setting": json.dumps({"task_plugin_key": "decision"}),
                    "settings": json.dumps({"plugin_config": {"protocol": "systemone", "perCallPrice": True, "upstreamModels": {"acme/fixed": "missing-usage"}}})})
     admin.channel({"name": "e2e-chat", "type": 1, "key": "upstream-key-chat", "base_url": MOCK, "status": 1, "models": "gpt-6-luna"})
+    def plugin_channel(name, models, config, mapping=None):
+        channel = {"name": name, "type": 61, "key": "upstream-key-" + name, "base_url": MOCK, "status": 1, "priority": 10, "models": models,
+                   "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": config})}
+        if mapping:
+            channel["model_mapping"] = json.dumps(mapping)
+        return admin.channel(channel)
+
+    # Names that are not declared, also created up front for the alias cache.
+    plugin_channel("e2e-parallel", "parallel-decisions", {"protocol": "parallel"}, {"parallel-decisions": "decision-custom"})
+    plugin_channel("e2e-cfopenai", "cf-luna", {"protocol": "cloudflare_openai", "upstreamModels": {"cf-luna": "openai/decisions"}}, {"cf-luna": "gpt-6-luna"})
     if len(sys.argv) > 2:
         admin.channel({"name": "e2e-typesafe", "type": 61, "key": "upstream-key-ts", "base_url": MOCK, "status": 1, "models": "jev-1.13.0",
                        "setting": json.dumps({"task_plugin_key": "typesafe"})})
@@ -260,7 +270,7 @@ def main():
     admin.option("ModelPrice", {"databricks-decide": 0.002, "dbx-fail": 0.002, "acme/fixed": 0.003})
     admin.option("CompletionRatio", {"gpt-6-luna": 5})
     admin.option("CacheRatio", {"gpt-6-luna": 0.1})
-    exprs = {m: jev for m in ["jev-latest", "jev-1.14.0", "jev-preview", "jev", "jev-1.13.0"]}
+    exprs = {m: jev for m in ["jev-latest", "jev-1.14.0", "jev-preview", "jev-1.16.0", "jev-1.13.0"]}
     for gemini in GEMINI_MODELS:
         exprs[gemini] = 'tier("base", u("input_tokens") * 0.10 / 1000000 + u("cache_read_tokens") * 0.01 / 1000000)'
     exprs["decision-custom"] = 'tier("base", u("input_tokens") * 1 / 1000000)'
@@ -314,10 +324,10 @@ def main():
     check("failed requests are not charged", (after or {}).get("id") == (before or {}).get("id"), (before and before.get("id"), after and after.get("id")))
 
     # 5. Missing usage keeps the reservation.
-    status, reply = call(token, "/v1/systemone", body_for("systemone", "jev"))
+    status, reply = call(token, "/v1/systemone", body_for("systemone", "jev-1.16.0"))
     time.sleep(0.6)
     log = admin.last_log()
-    check("missing usage: answered and charged the reservation", status == 200 and log and log["model_name"] == "jev" and log["quota"] > 0, (status, log))
+    check("missing usage: answered and charged the reservation", status == 200 and log and log["model_name"] == "jev-1.16.0" and log["quota"] > 0, (status, log))
 
     # 6. Multipart upload, passed through to System One and converted for OpenAI.
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==")
@@ -410,19 +420,19 @@ def main():
     # 12. Cost-plus pricing with upstream_cost: reserved by tokens, settled by the
     # cost the relay reports (the OpenRouter mock reports 0.0001), and the token
     # price when the reply has no cost.
-    admin.channel({"name": "e2e-openrouter", "type": 61, "key": "upstream-key-or", "base_url": MOCK, "status": 1, "priority": 10, "models": "liquid/d1.1",
+    admin.channel({"name": "e2e-openrouter", "type": 61, "key": "upstream-key-or", "base_url": MOCK, "status": 1, "priority": 10, "models": "d1.2", "model_mapping": json.dumps({"d1.2": "liquid/d1.2"}),
                    "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "openrouter"}})})
     admin.channel({"name": "e2e-nocost", "type": 61, "key": "upstream-key-nc", "base_url": MOCK, "status": 1, "priority": 10, "models": "d1.1",
                    "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": {"protocol": "systemone"}})})
     cost_plus = 'tier("base", (u("upstream_cost") ?? (u("input_tokens") * 1 / 1000000 + u("cache_read_tokens") * 1 / 1000000 + u("cache_write_tokens") * 1 / 1000000)) * 1.2)'
-    exprs["liquid/d1.1"] = cost_plus
+    exprs["d1.2"] = cost_plus
     exprs["d1.1"] = cost_plus
     set_task_prices(admin, exprs)
     time.sleep(3)
-    status, reply = call(token, "/api/alpha/decisions", body_for("systemone", "liquid/d1.1"))
+    status, reply = call(token, "/api/alpha/decisions", body_for("systemone", "d1.2"))
     time.sleep(0.6)
     log = admin.last_log()
-    check("cost-plus: settled by the relay's reported cost", status == 200 and "cost" not in json.dumps(reply.get("usage", {})) and log and log["model_name"] == "liquid/d1.1" and log["quota"] == math.floor(0.0001 * 1.2 * QUOTA_PER_USD + 0.5), (status, reply if status != 200 else "", log and log["quota"]))
+    check("cost-plus: settled by the relay's reported cost", status == 200 and "cost" not in json.dumps(reply.get("usage", {})) and log and log["model_name"] == "d1.2" and log["quota"] == math.floor(0.0001 * 1.2 * QUOTA_PER_USD + 0.5), (status, reply if status != 200 else "", log and log["quota"]))
     status, reply = call(token, "/v1/systemone", body_for("systemone", "d1.1"))
     total, cached, written = upstream_usage("d1.1")
     time.sleep(0.6)
@@ -432,48 +442,38 @@ def main():
 
     # 13. 1.1.0 protocols: extractions (OpenRouter and Clairic), Parallel,
     # Cloudflare openai/decisions, SubQ images from an upload, vendor types.
-    def plugin_channel(name, models, config, mapping=None):
-        channel = {"name": name, "type": 61, "key": "upstream-key-" + name, "base_url": MOCK, "status": 1, "priority": 10, "models": models,
-                   "setting": json.dumps({"task_plugin_key": "decision"}), "settings": json.dumps({"plugin_config": config})}
-        if mapping:
-            channel["model_mapping"] = json.dumps(mapping)
-        return admin.channel(channel)
-
-    plugin_channel("e2e-extract", "cloudflare/clairic", {"protocol": "extractions"})
+    plugin_channel("e2e-extract", "inference-net/schematron-v2-small", {"protocol": "extractions"})
     plugin_channel("e2e-clairic", "clairic", {"protocol": "clairic"})
-    plugin_channel("e2e-parallel", "parallel/parallel-decisions-fast", {"protocol": "parallel"})
-    plugin_channel("e2e-cfopenai", "openai/gpt-6-luna-decisions", {"protocol": "cloudflare_openai", "upstreamModels": {"openai/gpt-6-luna-decisions": "openai/decisions"}})
     plugin_channel("e2e-subq", "subq-snap-1.2", {"protocol": "systemone", "imageMode": "images-subq"})
     plugin_channel("e2e-respan", "span-02", {"protocol": "systemone"})
-    for model in ["cloudflare/clairic", "clairic", "subq-snap-1.2", "span-02"]:
+    for model in ["inference-net/schematron-v2-small", "clairic", "subq-snap-1.2", "span-02"]:
         exprs[model] = jev
-    exprs["parallel/parallel-decisions-fast"] = 'u("requests") * 0.001'
-    exprs["openai/gpt-6-luna-decisions"] = luna
+    exprs["parallel-decisions"] = 'u("requests") * 0.001'
     set_task_prices(admin, exprs)
     time.sleep(3)
 
-    invoice = {"model": "cloudflare/clairic", "state": "Invoice INV-7, due 1 Dec 2026. Total 41.50 USD.", "reference_date": "2026-11-13",
+    invoice = {"model": "inference-net/schematron-v2-small", "state": "Invoice INV-7, due 1 Dec 2026. Total 41.50 USD.", "reference_date": "2026-11-13",
                "fields": {"invoice_number": {"type": "text"}, "due_date": {"type": "date"}, "total": {"type": "number", "decimals": 2, "unit": "USD"}}}
     status, reply = call(token, "/api/alpha/extractions", invoice)
     sent = received()[-1]
     time.sleep(0.6)
     log = admin.last_log()
     check("extractions -> OpenRouter: answers, no cost shown, billed", status == 200 and reply.get("answers", {}).get("total", {}).get("value") == 41.5 and "cost" not in reply.get("usage", {})
-          and sent["path"] == "/api/alpha/extractions" and log and log["model_name"] == "cloudflare/clairic" and "upstream_cost" in (log.get("content") or ""), (status, reply, log and log.get("content")))
+          and sent["path"] == "/api/alpha/extractions" and log and log["model_name"] == "inference-net/schematron-v2-small" and "upstream_cost" in (log.get("content") or ""), (status, reply, log and log.get("content")))
     status, reply = call(token, "/decision/api/alpha/extractions", dict(invoice, model="clairic"))
     sent = received()[-1]
     check("extractions -> Clairic: run path, envelope unwrapped", status == 200 and sent["path"].endswith("/ai/run/@cf/cloudflare/clairic") and reply.get("answers", {}).get("invoice_number", {}).get("value") == "INV-7", (status, reply, sent.get("path")))
     status, reply = call(token, "/api/alpha/extractions", dict(invoice, questions={}))
     check("extractions: a questions key is refused in OpenRouter's format", status == 400 and "error" in reply and "decisions" in reply["error"].get("message", ""), (status, reply))
 
-    status, reply = call(token, "/v1/systemone", body_for("systemone", "parallel/parallel-decisions-fast"))
+    status, reply = call(token, "/v1/systemone", body_for("systemone", "parallel-decisions"))
     sent = received()[-1]
     time.sleep(0.6)
     log = admin.last_log()
     check("Parallel: no model, x-api-key, billed per request", status == 200 and shape_ok("systemone", reply) and "model" not in sent["body"] and sent["headers"].get("x-api-key") == "upstream-key-e2e-parallel"
           and log and log["quota"] == round(0.001 * QUOTA_PER_USD), (status, reply, log and log["quota"]))
 
-    status, reply = call(token, "/v1/decisions", body_for("openai", "openai/gpt-6-luna-decisions"))
+    status, reply = call(token, "/v1/decisions", body_for("openai", "cf-luna"))
     sent = received()[-1]
     check("Cloudflare openai/decisions: wrapped request, unwrapped reply", status == 200 and shape_ok("openai", reply) and sent["path"] == "/ai/run" and sent["body"].get("model") == "openai/decisions" and "input" in sent["body"], (status, reply, sent.get("body", {}).get("model")))
 

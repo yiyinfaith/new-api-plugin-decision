@@ -8,7 +8,6 @@ import { CLIENT_BODIES, LEVELS } from "./fixtures.mjs";
 const GM = CLIENT_BODIES.gemini;
 const OA = CLIENT_BODIES.openai;
 const S1 = CLIENT_BODIES.systemone;
-const NAMES = ["gemini-decision-2", "google/gemini-decision-2"];
 const SPREAD = 0.12;
 const gemini2 = (client) => Object.assign({}, client.body, { model: "gemini-decision-2" });
 
@@ -30,13 +29,12 @@ function ask(client, noul) {
 }
 
 test("gemini-decision-2 is declared and goes to Gemini Decisions under its own name", () => {
-  for (const model of NAMES) {
-    assert.ok(plugin.meta.models.includes(model), model);
-    const result = run(GM.path, Object.assign({}, GM.body, { model }), { config: { modelProtocols: { [model]: "gemini" } } });
-    assert.match(result.request.url, /\/v1beta\/decisions$/);
-    assert.equal(result.request.headers["x-goog-api-key"], "sk-upstream-secret");
-    assert.equal(result.request.body.model, model);
-  }
+  const model = "gemini-decision-2";
+  assert.ok(plugin.meta.models.includes(model));
+  const result = run(GM.path, Object.assign({}, GM.body, { model }), { config: { modelProtocols: { [model]: "gemini" } } });
+  assert.match(result.request.url, /\/v1beta\/decisions$/);
+  assert.equal(result.request.headers["x-goog-api-key"], "sk-upstream-secret");
+  assert.equal(result.request.body.model, model);
   assert.equal(decode(GM.path, Object.assign({}, GM.body, { model: "models/gemini-decision-2" })).model, "gemini-decision-2");
 });
 

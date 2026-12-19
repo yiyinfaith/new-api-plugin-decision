@@ -1,26 +1,26 @@
 ---
 changelogVersion: 1
 plugin: "decision"
-version: "1.1.1"
+version: "1.1.2"
 locale: "zh-CN"
 ---
 # Changelog
 
-## [1.1.1]
+## [1.1.2]
 
 ### Added
 
-- 支持 Google Gemini Decision 2：已声明 `gemini-decision-2` 和 `google/gemini-decision-2`，渠道里可直接勾选。是非题概率覆盖完整的 0–1；Gemini 客户端接 Gemini 上游时，评分题返回模型自己的 `confidence`。
-- 大幅补充决策模型：Jev 1.16、Liquid d1.2 / d1.3、Perplexity Guardian、Microsoft Decision 1.1、Clef 2、Baseten Bison / Groundhog、Drex Max v2、SubQ Snap 1.3，以及阿里云百炼、HeyGen、Levanto、Modaic、Decision Models、eu/jev、EmpirioLabs、NVIDIA Nemotron、OpenCode Zen、Requesty 的模型。已有 ID 都保留。
-- 支持 HeyGen 官方接口包在 `data` 里的回复。
+- 声明 `celeris-1.1-decision`。
 
-### Fixed
+### Changed
 
-- System One 请求的图片引用写在 JSON 对象或评分等级里时，发往 Databricks、Vercel 或图片写法不是 `assets` 的渠道会明确报错，不再丢掉图片。
-- OpenAI 格式里没起名的问题，上游答案带名字时不再报错。
-- 预扣计入厂商自有题型的全部内容，以及 JSON 里引用的图片。
+- 每个模型只按开发方的官方 ID 声明，共 91 个。`d1`、`solar-decide-flash`、`raven-1`、`antdigital-ai/LingDT-Decision-Fast-1.0` 取代了这些模型的网关写法。
+- `gpt-6-luna` 的专属计费字段只用于 `gpt-6-luna` 和与它互相重定向的名字。
+
+### Removed
+
+- 网关和托管平台另起的名字：OpenRouter（含 `~`、`:free`）、Vercel、LiteLLM、Requesty、DeepInfra、OpenCode、Ollama、Databricks 的写法，Decision Models 的 `s1-*`，以及官方文档里没有的 `jev` 和 `gpt-6-luna-decisions`。
 
 ### Migration
 
-- 启用前给 `gemini-decision-2` 配模型级任务表达式；单价与 Gemini Decision 1 相同，可以用同一个表达式。
-- 从 Gemini Decision 1 换过来时，请重新校准概率和评分置信度的阈值。
+- 渠道「模型」里填了被删的名字时，请求会被拒绝。改成官方名并重定向到网关的写法，例如 `{"jev-latest": "~typesafe/jev-latest"}`；或者保留原名，重定向到 `decision-custom`。重定向右边的上游名不受影响。

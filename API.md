@@ -1,6 +1,6 @@
 # Decision 插件接口参考
 
-版本 **1.1.1**。本文件是调用方和管理员的完整字段参考；安装、渠道和价格配置见 [README](README.md)。
+版本 **1.1.2**。本文件是调用方和管理员的完整字段参考；安装、渠道和价格配置见 [README](README.md)。
 
 ## 目录
 
@@ -310,7 +310,7 @@ Vercel AI Gateway 旧接口 `/v1/evaluate`（已被 `/v1/decisions` 取代但仍
 ```json
 {
   "id": "task_…",
-  "model": "cloudflare/clairic",
+  "model": "clairic",
   "provider": "Cloudflare",
   "answers": {
     "invoice_number": {"type": "text", "value": "INV-7", "guess": "INV-7", "span": [8, 13], "p_null": 0.01, "confidence": 0.98},
@@ -475,7 +475,7 @@ System One 上游一列是默认的 `assets` 写法；其它 `imageMode` 只接�
 | `upstream_cost` | 全部 | 上游回复里报告的费用（美元）：System One 族和 OpenAI 形状的 `usage.cost`，或 Eden AI 顶层的 `cost`。上游不报告时没有这一项；回复给客户端时去掉 |
 | `long_context` | `gpt-6-luna` 系列 | 总输入超过 272K token |
 
-- `gpt-6-luna` 系列指 `gpt-6-luna`、`openai/gpt-6-luna`、`openai/gpt-6-luna-decisions`、`gpt-6-luna-decisions`、`gpt-6-luna-decision`，以及重定向到它们、或由它们重定向而来的名字。这是插件里唯一的专属计费配置，因为只有它同时用于聊天和决策；其它模型都用上表的通用字段，插件不含任何单价。
+- `gpt-6-luna` 系列指 `gpt-6-luna`，以及重定向到它、或由它重定向而来的名字。这是插件里唯一的专属计费配置，因为只有它同时用于聊天和决策；其它模型都用上表的通用字段，插件不含任何单价。
 - 上游是 Databricks ai-decide 时只上报 `requests`，不上报、也不编造 token 字段；读 token 字段的表达式会求值失败，请求被拒绝而不是免费。
 - 价格的查找顺序（插件覆盖价 → 模型级任务表达式 → 重定向后名字的表达式 → 固定价格）、倍率为什么不能用、表达式示例和预扣规则见 [README](README.md#计费)。
 
@@ -537,53 +537,53 @@ System One 上游一列是默认的 `assets` 写法；其它 `imageMode` 只接�
 
 ## 声明的模型
 
-New API 只把任务插件声明的模型（或重定向到它们的名字）交给插件，所以插件在 `meta.models` 里声明了下列 ID，渠道里可以直接勾选。未声明的名字重定向到路由槽位 `decision-custom`。核实日期 2026-11-13，2026-12-18 补充；每个 ID 都来自下列官方来源，没有推测出来的名字。已声明的 ID 以后不会删除，渠道和价格可以放心引用。
+New API 只把任务插件声明的模型（或重定向到它们的名字）交给插件，所以插件在 `meta.models` 里声明了下列 ID，渠道里可以直接勾选。未声明的名字重定向到路由槽位 `decision-custom`。每个模型只收开发方自己发布的 ID，网关和托管平台另起的名字不声明，渠道里用模型重定向换写法，见 [README](README.md#模型)。核实日期 2026-12-19；每个 ID 都来自下列官方来源，没有推测出来的名字。
 
 | 厂商 | 可直接勾选的模型 ID | 上游怎么接 |
 | --- | --- | --- |
-| TypeSafe Jev | `jev-1.16.0`、`jev-1.14.0`、`jev-1.13.0`、`jev-latest`、`jev-preview`、`jev` | `systemone`，Base URL `https://api.typesafe.ai` |
-| Jev（网关写法） | `typesafe/jev-1.14`、`typesafe/jev-1.13`、`~typesafe/jev-latest`（OpenRouter）；`typesafe-ai/jev`、`typesafe-ai/jev-1.14.0`、`typesafe-ai/jev-1.13.0`（Vercel）；`typesafe/jev-latest`（LiteLLM、Eden AI）；`typesafe/jev-1.16`（OpenRouter）；`typesafe-ai/jev-1.16.0`（Vercel）；`typesafe/jev-1.16.0`、`typesafe/jev-1.14.0`、`typesafe/jev-1.13.0`、`typesafe/jev-preview`（LiteLLM、Requesty 等） | 对应网关的协议 |
-| Databricks System One 路由 | `system.ai.typesafeai-jev-1-14-0`、`system.ai.openjev-qwen35-4b`、`system.ai.typesafeai-jev-1-16-0`、`databricks-typesafeai-jev-1-16-0`、`databricks-typesafeai-jev-1-14-0`、`databricks-openjev-qwen35-4b` | `systemone` + 路径 `/ai-gateway/typesafe/v1/systemone` |
-| OpenAI | `gpt-6-luna`、`gpt-6-luna-decisions`、`openai/gpt-6-luna`、`openai/gpt-6-luna-decisions` | `openai`；OpenRouter 用 `openai/gpt-6-luna-decisions` |
-| Google Gemini | `gemini-decision-1`、`gemini-decision-2`、`google/gemini-decision-1`、`google/gemini-decision-2`、`~google/gemini-decision-latest`（OpenRouter） | `gemini` |
-| Liquid AI | `d1.3`、`d1.3-ultra`、`d1.2`、`d1.2-ultra`、`d1.1`、`d1-ultra`；`liquid/d1`、`liquid/d1.1`、`liquid/d1-ultra`、`~liquid/d1-latest`、`~liquid/d1-ultra-latest`、`liquid/d1.3`、`liquid/d1.3-ultra`、`liquid/d1.2`、`liquid/d1.2-ultra` | 官方 `systemone`，Base URL `https://api.liquid.ai/decisions`；带前缀的是 OpenRouter / Vercel 写法 |
-| Laya（Convai Innovations） | `convaiinnovations/laya` | Vercel AI Gateway；自建 `laya-serve` 见下 |
-| Perplexity | `pplx-decider-v1.3`、`pplx-decider-flash-v1.3`、`pplx-decider-v1.2`、`pplx-decider-flash-v1.2`、`pplx-decider-latest`、`pplx-decider-flash-latest`、旧名 `pplx-decider-v1.1-27b`、`pplx-decider-v1-27b`；`perplexity/pplx-decider-v1.3`、`perplexity/pplx-decider-flash-v1.3`、`perplexity/pplx-decider-v1.2`、`perplexity/pplx-decider-flash-v1.2`、`perplexity/pplx-decider-latest`、`perplexity/pplx-decider-flash-latest`、`perplexity/pplx-decider-v1.3:free`、`perplexity/pplx-decider-flash-v1.3:free`、`~perplexity/pplx-decider-latest`、`~perplexity/pplx-decider-flash-latest`、`~perplexity/pplx-decider-latest:free`、`~perplexity/pplx-decider-flash-latest:free`、`perplexity/pplx-decider-v1.1-27b`、`perplexity/pplx-decider-v1-27b`；网络安全模型 `guardian-1-decider`、`guardian-decider-latest`、`perplexity/guardian-1-decider`、`perplexity/guardian-decider-latest`、`~perplexity/guardian-decider-latest` | 官方 `systemone` + 路径 `/v1/decisions` |
-| Microsoft | `microsoft-decision-1`、`microsoft/microsoft-decision-1`、`microsoft-decision-1.1`、`microsoft/microsoft-decision-1.1`、`microsoft/decision-1.1`（Vercel） | Foundry 用 `systemone` + 路径 `/providers/microsoft/v1/systemone`，模型重定向到你的部署名 |
-| Upstage | `solar-decide`、`upstage/solar-decide`、`upstage/solar-decide-flash` | `systemone` |
+| TypeSafe Jev | `jev-1.16.0`、`jev-1.14.0`、`jev-1.13.0`、`jev-latest`、`jev-preview` | `systemone`，Base URL `https://api.typesafe.ai` |
+| OpenAI | `gpt-6-luna` | `openai` |
+| Google Gemini | `gemini-decision-1`、`gemini-decision-2` | `gemini` |
+| Liquid AI | `d1.3`、`d1.3-ultra`、`d1.2`、`d1.2-ultra`、`d1.1`、`d1-ultra`、`d1`（后三个官方已弃用，仍可调用） | `systemone`，Base URL `https://api.liquid.ai/decisions` |
+| Laya（Convai Innovations） | `convaiinnovations/laya` | 自建 `laya-serve` 或网关，见下 |
+| Perplexity | `pplx-decider-v1.3`、`pplx-decider-flash-v1.3`、`pplx-decider-v1.2`、`pplx-decider-flash-v1.2`、`pplx-decider-latest`、`pplx-decider-flash-latest`、旧名 `pplx-decider-v1.1-27b`、`pplx-decider-v1-27b`；网络安全模型 `guardian-1-decider`、`guardian-decider-latest` | 官方 `systemone` + 路径 `/v1/decisions` |
+| Microsoft | `microsoft-decision-1.1`、`microsoft-decision-1` | Foundry 用 `systemone` + 路径 `/providers/microsoft/v1/systemone`，模型重定向到你的部署名 |
+| Upstage | `solar-decide`、`solar-decide-flash` | `systemone` |
 | Bespoke Labs Nimble | `nimble-latest`、`nimble-v4.1-max`、`nimble-v4-max`、`nimble-v4`、`nimble-v3` | `systemone`，`maxQuestions` 64 |
-| SubQ | `subq-snap-1.2`、`subq-snap-1.1`、`subq-snap-latest`、`subq-snap-preview`、`subq-snap-1.3`、`subquadratic/subq-snap-1.3`（Vercel） | `systemone`（只发文本） |
-| Inception | `mercury-decide`、`inception/mercury-decide:free`（OpenRouter） | `systemone` + 路径 `/v1/decisions` |
+| SubQ | `subq-snap-1.3`、`subq-snap-1.2`、`subq-snap-1.1`、`subq-snap-latest`、`subq-snap-preview` | `systemone`（只发文本） |
+| Inception | `mercury-decide` | `systemone` + 路径 `/v1/decisions` |
 | Telnyx | `telnyx/decision-flash`、`telnyx/decision-pro` | `systemone` + 路径 `/v2/ai/typesafe/v1/systemone`，打开 `fillInstructions` |
-| Cloudflare Clef | `clef`、`clef-flash`、`clef-omni`；`cloudflare/clef`、`cloudflare/clef-flash`、`cloudflare/clef-omni`；`clef-2`、`cloudflare/clef-2` | Workers AI 用 `systemone` + 路径 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/{model}` |
-| Ollama | `nimble`、`clef:cloud`、`clef:27b-cloud` | `systemone` |
-| ScaleDown | `classify`、`classify-1`、`scaledown/classify-1`、`scaledown/scaledown-classify-1` | `systemone` + 路径 `/v1/scaledown` |
-| Baseten | `decision-models/baseten-joey-2b-latest`、`decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-mammoth-27b-latest`；`baseten/joey-1`、`baseten/elephant-1`、`baseten/mammoth-1`；`decision-models/baseten-bison-latest`、`decision-models/baseten-groundhog-latest`、`baseten/bison-1`、`baseten/groundhog-1` | `systemone`，Base URL `https://inference.baseten.co` |
+| Cloudflare Clef | `clef-2`、`clef`、`clef-flash`、`clef-omni` | Workers AI 用 `systemone` + 路径 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/{model}` |
+| ScaleDown | `classify`、`classify-1` | `systemone` + 路径 `/v1/scaledown` |
+| Baseten | `decision-models/baseten-joey-2b-latest`、`decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-mammoth-27b-latest`、`decision-models/baseten-bison-latest`、`decision-models/baseten-groundhog-latest` | `systemone`，Base URL `https://inference.baseten.co` |
 | Fireworks | `accounts/fireworks/models/rune` | `systemone` + 路径 `/inference/v1/systemone`，或 `openai` + `/inference/v1/decisions` |
-| Nace.AI Drex | `drex-latest`、`drex-max`、`drex-v2.0`、`drex-v1.5`；`nace-ai/drex-max`、`nace-ai/drex-max-finance`、`nace-ai/drex-v2.0`、`nace-ai/drex-v1.5`、`nace-ai/drex-max-v1.1`；`drex-max-v2`、`drex-max-v1.2`、`drex-max-v1.1`、`drex-max-finance`、`drex-v1.1`、`drex-v1.0`、`nace-ai/drex-max-v2` | `systemone`，Base URL `https://console.nace.ai` |
-| Morph | `reflex`、`morph/reflex`；AI 文本检测 `prism-text`、`morph/prism` | `systemone`，Base URL `https://api.morphllm.com` |
-| Respan | `span-02`、`respan/span-02`、`respan/span-01`、`respan/span-01-lite`、`respan/span-01-lite:free` | `systemone` + 路径 `/api/v1/systemone` |
-| Together AI | `together/Tev1-4B-experimental`、`togethercomputer/tev1-4b-experimental` | 按 Together / OpenRouter 的接口 |
-| OpenCode Zen | `jev-1.14`、`jev-1.13`、`jev-1.13-free`、`gpt-6-luna-decision` | `systemone`，Base URL `https://opencode.ai/inference/systemone` |
+| Nace.AI Drex | `drex-latest`、`drex-max-v2`、`drex-max-v1.2`、`drex-max-v1.1`、`drex-max-finance`、`drex-max`、`drex-v2.0`、`drex-v1.5`、`drex-v1.1`、`drex-v1.0` | `systemone`，Base URL `https://console.nace.ai` |
+| Morph | `reflex`；AI 文本检测 `prism-text` | `systemone`，Base URL `https://api.morphllm.com` |
+| Respan | `span-02` | `systemone` + 路径 `/api/v1/systemone` |
+| Together AI | `together/Tev1-4B-experimental` | 按 Together 的接口 |
 | 阿里云百炼 | `decision-model` | `systemone` + 路径 `/compatible-mode/v1/systemone`，Base URL 如 `https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com` |
-| HeyGen | `heygen-decision-1`、`heygen-decision-1-turbo`；`heygen/heygen-decision-1`、`heygen/heygen-decision-1-turbo`（OpenRouter、Vercel） | 官方 `systemone` + 路径 `/v3/models/decisions`，Base URL `https://api.heygen.com`，`authType` 选 `x-api-key`（只发文本） |
-| Levanto Sage | `levanto-sage-2`；`levanto/sage2`（OpenRouter） | `systemone`，Base URL `https://api.levanto.ai` |
-| Modaic Mo | `mo-latest`、`mo-2.1`；`modaic/mo`（Vercel） | `systemone` + 路径 `/api/v1/systemone`，Base URL `https://modaic.dev` |
-| Decision Models | `s1-fast`、`s1-fast-2`、`s1-pro`、`s1-pro-3`、`s1-pro-5`、`s1-vision`、`s1-vision-2`、`reax-1.5`、`torchcast-ai/torchcast-decision-4b` | `systemone`，Base URL `https://api.decisionmodels.io`；每次 1–3 个问题，用 `maxQuestions` 限制 |
+| HeyGen | `heygen-decision-1`、`heygen-decision-1-turbo` | `systemone` + 路径 `/v3/models/decisions`，Base URL `https://api.heygen.com`，`authType` 选 `x-api-key`（只发文本） |
+| Levanto Sage | `levanto-sage-2` | `systemone`，Base URL `https://api.levanto.ai` |
+| Modaic Mo | `mo-latest`、`mo-2.1` | `systemone` + 路径 `/api/v1/systemone`，Base URL `https://modaic.dev` |
+| Decision Models | `reax-1.5` | `systemone`，Base URL `https://api.decisionmodels.io`，`maxQuestions` 3 |
 | eu/jev | `eu-jeff-latest`、`eu-jeff-1.0.0`、`jeff-latest`、`jeff-1.0.0` | `systemone`，Base URL `https://eu-jev.com` |
 | EmpirioLabs | `aplomb-1` | `systemone` + 路径 `/v1/decisions`，Base URL `https://api.empiriolabs.ai` |
-| NVIDIA Nemotron | `nvidia/nemotron-3.5-decision-8b`、`nvidia/nemotron-3.5-decision-8b:free`（OpenRouter）；`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4`（DeepInfra） | `openrouter`；DeepInfra 用 `systemone` + 路径 `/v1/decisions`，Base URL `https://api.deepinfra.com` |
-| Requesty（按托管方命名） | `azure/decision-1`、`sference/clef`、`sference/mammoth-1`、`melious/clef`、`melious/clef-flash` | `systemone` + 路径 `/v1/decisions`，Base URL `https://router.requesty.ai` |
-| 只在 OpenRouter | `jaredpalmer/kev-4b`、`parallel/decisions-fast`、`parallel/decisions-fast:free`、`langchain/raven-1:free`、`antdigital/lingdt-decision-fast-1.0:free` | `openrouter` |
-| Parallel（Vercel） | `parallel/parallel-decisions-fast` | Vercel 的协议 |
-| 抽取模型（[Extractions](README.md#抽取extractions)） | `cloudflare/clairic`、`clairic`、`clairic-flash`（`modelPaths` 设为 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/clairic-flash`）、`scaledown/extract`、`inference-net/schematron-v2-small`、`inference-net/schematron-v2-turbo`、`inception/mercury-decide`、`levanto/sage-2`，以及决策模型 `perplexity/pplx-decider-v1.3`、`perplexity/pplx-decider-flash-v1.3` | `extractions`（OpenRouter）；`clairic`（Cloudflare Workers AI） |
+| Celeris | `celeris-1.1-decision` | `systemone`，Base URL `https://inference.celeris.ai/celeris-1-decision` |
+| NVIDIA Nemotron | `nvidia/nemotron-3.5-decision-8b` | `systemone`，Base URL `https://integrate.api.nvidia.com` |
+| Torchcast | `torchcast-ai/torchcast-decision-4b` | 开放权重；也由 Decision Models 托管，每次 1 个问题 |
+| Kev | `jaredpalmer/kev-4b` | 开放权重，自建或网关，`systemone` |
+| LangChain | `raven-1` | LangSmith 网关 |
+| 蚂蚁数科 LingDT | `antdigital-ai/LingDT-Decision-Fast-1.0` | 开放权重，自建或网关 |
+| 抽取模型（[Extractions](README.md#抽取extractions)） | `clairic`、`clairic-flash`（Cloudflare；后者 `modelPaths` 设为 `/client/v4/accounts/<账号ID>/ai/run/@cf/cloudflare/clairic-flash`）、`inference-net/schematron-v2-small`、`inference-net/schematron-v2-turbo`（Inference.net） | `clairic`（Cloudflare Workers AI）；`extractions`（OpenRouter） |
 | 其它任意名字 | 路由槽位 `decision-custom` | 见 [README](README.md#完整示例接入任意模型名) |
 
 来源：
 
-- 官方文档：[TypeSafe](https://docs.typesafe.ai/models)、[OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)、[Gemini Decision 1](https://aistudio.google.com/docs/models/gemini-decision-1)、[Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2)、[Liquid AI](https://docs.liquid.ai/api/guides/decisions.md)、[Perplexity](https://docs.perplexity.ai/api-reference/decisions-post.md)、[Upstage](https://console.upstage.ai/docs/models/solar-decide.md)、[Bespoke Labs](https://docs.bespokelabs.ai/api-reference/systemone.md)、[Inception](https://docs.inceptionlabs.ai/api-reference/decisions/create-a-decision.md)、[Telnyx](https://developers.telnyx.com/api-reference/decision-models/evaluate-decision-models-typesafe-compatible.md)、[Cloudflare Clef](https://developers.cloudflare.com/workers-ai/models/clef)、[Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)、[ScaleDown](https://docs.scaledown.ai/api-reference/decisions.md)、[Baseten](https://docs.baseten.co/inference/model-apis/decision-models)、[Fireworks](https://docs.fireworks.ai/api-reference/post-systemone.md)、[Databricks](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-systemone-models)、[Nace.AI](https://www.nace.ai/drex.md)、[Morph](https://docs.morphllm.com/models/reflex.md)、[Respan](https://www.respan.ai/docs/ai-gateway/modalities/decisions)、[Together Tev1](https://huggingface.co/togethercomputer/Tev1-4B-experimental)、[Laya](https://huggingface.co/convaiinnovations/laya)、[Ollama](https://docs.ollama.com/api/systemone.md)、[LLM Gateway](https://docs.llmgateway.io/features/system-one)、[LiteLLM](https://docs.litellm.ai/docs/decisions)、[阿里云百炼](https://help.aliyun.com/zh/model-studio/decision-model-api)、[HeyGen](https://developers.heygen.com/docs/models/heygen-decision.md)、[Levanto](https://docs.levanto.ai/systemone)、[Modaic](https://docs.modaic.dev/)、[Decision Models](https://decisionmodels.io/docs)、[eu/jev](https://eu-jev.com/docs)、[EmpirioLabs](https://docs.empiriolabs.ai/api-reference/api-reference/decisions/create-decision.md)、[OpenCode Zen](https://opencode.ai/docs/zen/)。
-- 实时模型目录：OpenRouter `GET https://openrouter.ai/api/v1/models?output_modalities=decisions`、Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models`（`type` 为 `evaluation`）、SubQ `GET https://api.subq.ai/v1/models`、DeepInfra `GET https://api.deepinfra.com/models/list`（`type` 为 `decision`）、Decision Models `GET https://api.decisionmodels.io/v1/models`、Requesty `GET https://router.requesty.ai/v1/models`。
+- 官方文档：[TypeSafe](https://docs.typesafe.ai/models)、[OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)、[Gemini Decision 1](https://aistudio.google.com/docs/models/gemini-decision-1)、[Gemini Decision 2](https://aistudio.google.com/docs/models/gemini-decision-2)、[Liquid AI](https://docs.liquid.ai/api/guides/decisions.md)、[Perplexity](https://docs.perplexity.ai/api-reference/decisions-post.md)、[Upstage](https://console.upstage.ai/docs/models/solar-decide.md)、[Bespoke Labs](https://docs.bespokelabs.ai/api-reference/systemone.md)、[Inception](https://docs.inceptionlabs.ai/api-reference/decisions/create-a-decision.md)、[Telnyx](https://developers.telnyx.com/api-reference/decision-models/evaluate-decision-models-typesafe-compatible.md)、[Cloudflare Clef](https://developers.cloudflare.com/workers-ai/models/clef)、[Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)、[ScaleDown](https://docs.scaledown.ai/api-reference/decisions.md)、[Baseten](https://docs.baseten.co/inference/model-apis/decision-models)、[Fireworks](https://docs.fireworks.ai/api-reference/post-systemone.md)、[Databricks](https://docs.databricks.com/aws/en/machine-learning/model-serving/query-systemone-models)、[Nace.AI](https://www.nace.ai/drex.md)、[Morph](https://docs.morphllm.com/models/reflex.md)、[Respan](https://www.respan.ai/docs/ai-gateway/modalities/decisions)、[Together Tev1](https://huggingface.co/togethercomputer/Tev1-4B-experimental)、[Laya](https://huggingface.co/convaiinnovations/laya)、[阿里云百炼](https://help.aliyun.com/zh/model-studio/decision-model-api)、[HeyGen](https://developers.heygen.com/docs/models/heygen-decision.md)、[Levanto](https://docs.levanto.ai/systemone)、[Modaic](https://docs.modaic.dev/)、[Decision Models](https://decisionmodels.io/docs)、[eu/jev](https://eu-jev.com/docs)、[EmpirioLabs](https://docs.empiriolabs.ai/api-reference/api-reference/decisions/create-decision.md)、[Celeris](https://docs.celeris.ai/decisions)、[Torchcast](https://huggingface.co/torchcast-ai/torchcast-decision-4b)、[Kev](https://huggingface.co/jaredpalmer/kev-4b)、[LingDT](https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0)、[LangChain](https://docs.langchain.com)。
+- 开发方的实时模型目录：SubQ `GET https://api.subq.ai/v1/models`、Decision Models `GET https://api.decisionmodels.io/v1/models`、NVIDIA `GET https://integrate.api.nvidia.com/v1/models`、Inference.net `GET https://api.inference.net/v1/models`。
 - 刻意没有声明的：
+  - 网关和托管平台的写法：OpenRouter（含 `~`、`:free`）、Vercel、LiteLLM、Requesty、DeepInfra、OpenCode、Ollama 的名字，Databricks 的 `system.ai.…` 和 `databricks-…`，以及 Decision Models 的 `s1-…`（别家模型的别名）。
+  - Parallel：官方接口没有模型名。渠道里随便起一个名字重定向到 `decision-custom`，协议选 `parallel`。
   - Cloudflare 的 `@cf/cloudflare/clef` 等目录名：New API 把 `@` 当作模型修饰符分隔符；请求体里的 `clef` 等已覆盖。
   - Cloudflare `openai/decisions`：它只是 Workers AI 上的上游模型 ID，客户端用 `gpt-6-luna` 等名字，渠道用 `cloudflare_openai` 协议并把模型映射为 `openai/decisions`。
   - Microsoft 目录名 `Microsoft-Decision-1`：与 `microsoft-decision-1` 只差大小写，New API 不区分大小写；Foundry 请求实际要填部署名。

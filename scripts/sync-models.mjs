@@ -1,9 +1,13 @@
-// Compares the declared models with the live decision model catalogs and
-// reports the differences. It never edits src/models.js: a new ID is added by
-// hand after checking the vendor's documentation.
+// Compares the live decision model catalogs with the declared models and
+// reports models that are not declared yet. It never edits src/models.js: the
+// official ID is looked up in the developer's documentation and added by hand.
 //
 //   node scripts/sync-models.mjs           report only
 //   node scripts/sync-models.mjs --strict  exit 1 when a catalog has an undeclared model
+//
+// Only official names are declared, and a gateway names models its own way, so
+// a catalog's ID counts as declared when its last part (without ~ and :free)
+// is that of a declared model, or when OFFICIAL names its official ID.
 //
 // Catalogs (public, no key):
 //   OpenRouter  GET /api/v1/models?output_modalities=decisions, and the models
@@ -17,10 +21,35 @@ import { appendFileSync } from "node:fs";
 globalThis.utils = globalThis.utils || { uuid: () => "" };
 const { meta } = await import(new URL("../plugin.js", import.meta.url));
 
-// Catalog entries that are not decision or extraction models served by this
-// plugin, with the reason.
-const SAVANT = "a text generation model";
-const IGNORED = { "subq-savant-1.4": SAVANT, "subq-savant-latest": SAVANT };
+const bare = (id) => id.toLowerCase().replace(/^~/, "").replace(/:[a-z]+$/, "").split("/").pop();
+
+// Gateway names that differ from the official ID by more than a prefix.
+const OFFICIAL = {
+  jev: "jev-latest", "jev-1.16": "jev-1.16.0", "jev-1.14": "jev-1.14.0", "jev-1.13": "jev-1.13.0",
+  "gpt-6-luna-decisions": "gpt-6-luna",
+  "gemini-decision-latest": "gemini-decision-2",
+  "d1-latest": "d1.3", "d1-ultra-latest": "d1.3-ultra",
+  "decision-1.1": "microsoft-decision-1.1",
+  "joey-1": "decision-models/baseten-joey-2b-latest",
+  "elephant-1": "decision-models/baseten-elephant-9b-latest",
+  "mammoth-1": "decision-models/baseten-mammoth-27b-latest",
+  "bison-1": "decision-models/baseten-bison-latest",
+  "groundhog-1": "decision-models/baseten-groundhog-latest",
+  sage2: "levanto-sage-2",
+  prism: "prism-text",
+  mo: "mo-latest",
+  "scaledown-classify-1": "classify-1",
+  "nvidia-nemotron-3.5-decision-8b-nvfp4": "nvidia/nemotron-3.5-decision-8b",
+};
+
+// Catalog entries left out on purpose.
+const IGNORED = [
+  { test: /savant/, reason: "SubQ's text generation model" },
+  { test: /^s1-/, reason: "Decision Models' aliases of other developers' models" },
+  { test: /decisions-fast$/, reason: "Parallel's own API has no model name" },
+  { test: /^span-01/, reason: "not in Respan's documentation any more" },
+  { test: /^extract$/, reason: "ScaleDown serves it on chat completions; map a name to decision-custom for OpenRouter" },
+];
 
 async function json(url) {
   const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "decision-model-sync" }, signal: AbortSignal.timeout(60000) });
@@ -45,13 +74,16 @@ const CATALOGS = [
   { name: "Decision Models", load: async () => ((await json("https://api.decisionmodels.io/v1/models")).data || []).map((model) => model.id) },
 ];
 
-const declared = new Set(meta.models.map((model) => model.toLowerCase()));
+const declared = new Set(meta.models.map(bare));
+const full = new Set(meta.models);
+const wrong = Object.values(OFFICIAL).filter((id) => !full.has(id));
+if (wrong.length) throw new Error("OFFICIAL names undeclared models: " + wrong.join(", "));
+const known = (id) => declared.has(bare(id)) || OFFICIAL[bare(id)] || IGNORED.some((entry) => entry.test.test(bare(id)));
+
 const strict = process.argv.includes("--strict");
 const lines = ["## Decision model catalogs", ""];
 let undeclared = 0;
 let failures = 0;
-const seen = new Set();
-
 for (const catalog of CATALOGS) {
   let ids;
   try {
@@ -61,17 +93,10 @@ for (const catalog of CATALOGS) {
     lines.push("- " + catalog.name + ": could not be read (" + error.message + ")");
     continue;
   }
-  ids.forEach((id) => seen.add(id.toLowerCase()));
-  const missing = ids.filter((id) => !declared.has(id.toLowerCase()) && !IGNORED[id]).sort();
+  const missing = ids.filter((id) => !known(id)).sort();
   undeclared += missing.length;
-  lines.push("- " + catalog.name + ": " + ids.length + " models, " + (missing.length ? missing.length + " not declared: " + missing.map((id) => "`" + id + "`").join(", ") : "all declared"));
+  lines.push("- " + catalog.name + ": " + ids.length + " models, " + (missing.length ? missing.length + " not declared under an official name: " + missing.map((id) => "`" + id + "`").join(", ") : "all known"));
 }
-
-// Declared IDs under a catalog's own naming (vendor/model) that no catalog
-// lists any more: possibly retired, never removed automatically.
-const gatewayNamed = meta.models.filter((model) => model.includes("/") && !model.startsWith("decision-models/") && !model.startsWith("accounts/") && !model.startsWith("system."));
-const gone = gatewayNamed.filter((model) => !seen.has(model.toLowerCase()));
-lines.push("- Declared gateway IDs not in any catalog (check before acting; vendor-native and LiteLLM names are expected here): " + (gone.length ? gone.map((id) => "`" + id + "`").join(", ") : "none"));
 
 const report = lines.join("\n") + "\n";
 console.log(report);

@@ -1,5 +1,15 @@
 # 更新日志
 
+## 1.1.2（2026-12-19）
+
+声明的模型只保留开发方的官方名字。
+
+- **精简模型名**：声明的模型从 203 个减到 91 个，另有路由槽位 `decision-custom`。删掉网关和托管平台另起的名字：OpenRouter（含 `~`、`:free`）、Vercel、LiteLLM、Requesty、DeepInfra、OpenCode、Ollama、Databricks 的写法，Decision Models 的 `s1-*`，以及官方文档里没有的 `jev`、`gpt-6-luna-decisions`。
+- 原来只有网关写法的模型改用官方写法：`d1`、`solar-decide-flash`、`raven-1`、`antdigital-ai/LingDT-Decision-Fast-1.0`。另新增 `celeris-1.1-decision`。
+- **升级前检查渠道**：渠道「模型」里直接填了被删的名字时，请求会报 `model "xxx" is not served by this plugin`。改成官方名并重定向到原来的写法，例如 `{"jev-latest": "~typesafe/jev-latest"}`；或者保留原名，重定向到 `decision-custom`。只出现在重定向右边（上游名）的不受影响。
+- `gpt-6-luna` 的专属计费字段只认 `gpt-6-luna` 和与它互相重定向的名字；`decision::openai/gpt-6-luna` 这类别名的覆盖价不再使用。
+- `scripts/sync-models.mjs` 改为按模型比对：网关目录里的写法先对应到官方名，只报告还没有声明的模型。
+
 ## 1.1.1（2026-12-18）
 
 支持 Google Gemini Decision 2，并补齐市面上的决策模型。

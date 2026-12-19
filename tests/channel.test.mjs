@@ -107,31 +107,39 @@ test("manifest: routes, models, config", () => {
     assert.ok(!route.path.startsWith("/v1/tasks"));
   }
   assert.ok(plugin.meta.models.includes("decision-custom"));
-  assert.deepEqual(plugin.meta.usageProfiles.map((profile) => profile.models), [["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"]]);
+  assert.deepEqual(plugin.meta.usageProfiles.map((profile) => profile.models), [["gpt-6-luna"]]);
   assert.equal(plugin.meta.channelConfig.properties.protocol.default, "systemone");
   assert.deepEqual(plugin.meta.requiredCapabilities, ["json-order@1"]);
 });
 
-test("declared models: valid for the host, nothing from earlier releases dropped", () => {
+test("declared models: valid for the host, official names only", () => {
   const models = plugin.meta.models;
   const folded = models.map((model) => model.toLowerCase());
   assert.equal(new Set(folded).size, models.length, "unique case-insensitively, as New API requires");
   for (const model of models) {
     assert.equal(model, model.trim());
-    assert.ok(model && !/[\s,@]/.test(model), model);
+    assert.ok(model && !/[\s,@~:]/.test(model), model);
   }
-  const released = ["jev-1.14.0", "jev-1.13.0", "jev-latest", "jev-preview", "jev", "gpt-6-luna", "gemini-decision-1", "typesafe-ai/jev", "typesafe-ai/jev-1.14.0", "typesafe/jev-1.13", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "google/gemini-decision-1", "microsoft-decision-1", "decision-custom"];
-  for (const model of released) assert.ok(models.includes(model), model + " was declared in 1.0.1");
   assert.equal(models[models.length - 1], "decision-custom");
-  for (const model of ["d1.1", "liquid/d1-ultra", "convaiinnovations/laya", "pplx-decider-v1.3", "solar-decide", "nimble-latest", "clef", "drex-max"]) assert.ok(models.includes(model), model);
-  // The special profile only lists declared gpt-6-luna names.
-  assert.deepEqual(plugin.meta.usageProfiles[0].models, ["gpt-6-luna", "openai/gpt-6-luna", "openai/gpt-6-luna-decisions", "gpt-6-luna-decisions", "gpt-6-luna-decision"]);
+  for (const model of ["jev-1.16.0", "jev-latest", "gpt-6-luna", "gemini-decision-1", "gemini-decision-2", "d1.3-ultra", "convaiinnovations/laya", "pplx-decider-v1.3", "guardian-1-decider", "microsoft-decision-1.1", "decision-model", "solar-decide-flash", "nimble-latest", "subq-snap-1.3", "clef-2", "clairic", "drex-max-v2", "prism-text", "heygen-decision-1", "levanto-sage-2", "mo-latest", "eu-jeff-latest", "aplomb-1", "nvidia/nemotron-3.5-decision-8b"]) assert.ok(models.includes(model), model);
+  // Names that gateways and hosts give a model, and text models.
+  const foreign = /^(typesafe|typesafe-ai|openai|google|liquid|perplexity|microsoft|cloudflare|upstage|nace-ai|morph|respan|heygen|levanto|modaic|parallel|baseten|azure|sference|melious|scaledown|togethercomputer|databricks-.*|system\.ai.*)(\/|$)|^s1-|savant/;
+  assert.deepEqual(models.filter((model) => foreign.test(model)), []);
+  for (const model of ["jev", "jev-1.13-free", "gpt-6-luna-decision", "gpt-6-luna-decisions", "nimble"]) assert.ok(!models.includes(model), model);
 });
 
-test("declared models: 1.1.1 additions, and text models stay out", () => {
-  const models = plugin.meta.models;
-  for (const model of ["jev-1.16.0", "typesafe-ai/jev-1.16.0", "d1.3-ultra", "guardian-1-decider", "microsoft-decision-1.1", "decision-model", "subq-snap-1.3", "clef-2", "baseten/bison-1", "drex-max-v2", "prism-text", "heygen-decision-1", "levanto-sage-2", "mo-latest", "s1-pro", "eu-jeff-latest", "aplomb-1", "nvidia/nemotron-3.5-decision-8b", "clairic-flash"]) assert.ok(models.includes(model), model);
-  assert.ok(!models.some((model) => model.includes("savant")));
+test("a gateway's name behind an official one: request, billing", () => {
+  const jev = run(S1.path, S1.body, { config: { protocol: "openrouter" }, mapping: { "jev-latest": "~typesafe/jev-latest" } });
+  assert.equal(jev.request.body.model, "~typesafe/jev-latest");
+  assert.equal(jev.intent.model, "jev-latest");
+  const luna = (model, options) => run(OA.path, Object.assign({}, OA.body, { model }), options).settled;
+  // New API picks the profile by the mapped name, then the client's, and only
+  // knows declared names: the facts must follow the same rule.
+  assert.ok("long_context" in luna("gpt-6-luna", { mapping: { "gpt-6-luna": "openai/gpt-6-luna-decisions" } }));
+  assert.ok("long_context" in luna("openai/gpt-6-luna", { mapping: { "openai/gpt-6-luna": "gpt-6-luna" } }));
+  const custom = luna("openai/gpt-6-luna", { mapping: { "openai/gpt-6-luna": "decision-custom" } });
+  assert.ok(!("long_context" in custom) && "output_tokens" in custom);
+  for (const profile of plugin.meta.usageProfiles) assert.ok(profile.models.length && profile.models.every((model) => plugin.meta.models.includes(model)));
 });
 
 test("HeyGen's own API: its path and key header, and its reply in data", () => {
@@ -149,8 +157,8 @@ test("HeyGen's own API: its path and key header, and its reply in data", () => {
 test("a declared model goes upstream under its own name unless mapped", () => {
   const ctx = (model, options) => driverContext(decode(S1.path, Object.assign({}, S1.body, { model })), options);
   assert.equal(plugin.buildSubmitRequest(ctx("d1.1")).body.model, "d1.1");
-  assert.equal(plugin.buildSubmitRequest(ctx("~liquid/d1-latest", { config: { protocol: "openrouter" } })).body.model, "~liquid/d1-latest");
-  assert.equal(plugin.buildSubmitRequest(ctx("liquid/d1.1", { config: { upstreamModels: { "liquid/d1.1": "d1.1" } } })).body.model, "d1.1");
+  assert.equal(plugin.buildSubmitRequest(ctx("jaredpalmer/kev-4b", { config: { protocol: "openrouter" } })).body.model, "jaredpalmer/kev-4b");
+  assert.equal(plugin.buildSubmitRequest(ctx("d1.1", { config: { upstreamModels: { "d1.1": "liquid/d1.1" } } })).body.model, "liquid/d1.1");
   assert.equal(plugin.buildSubmitRequest(ctx("clef", { config: { path: "/client/v4/accounts/abc/ai/run/@cf/cloudflare/{model}" } })).url, "https://upstream.example/client/v4/accounts/abc/ai/run/@cf/cloudflare/clef");
 });
 
